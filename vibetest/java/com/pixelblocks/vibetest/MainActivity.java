@@ -2,12 +2,16 @@ package com.pixelblocks.vibetest;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.app.NotificationManager;
+import android.provider.Settings;
 import android.provider.Settings;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -40,7 +44,8 @@ public class MainActivity extends Activity {
             "Haptic CLICK",
             "Haptic LONG_PRESS",
             "Suono tasto FX_KEY_CLICK",
-            "Ponte WebView"
+            "Ponte WebView",
+            "Vibrazione lunga 700 ms"
     };
 
     private Vibrator vib;
@@ -54,6 +59,7 @@ public class MainActivity extends Activity {
     private int taps = 0;
     private int lines = 0;
     private boolean webMode = false;
+    private TextView banner;
 
     private int dp(int v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v,
@@ -75,8 +81,36 @@ public class MainActivity extends Activity {
 
         buildUi();
         info.setText(deviceInfo());
+        avvisi();
         renderPad();
         append("Pronto. Scegli un metodo e tocca il riquadro grande.");
+
+        // prova automatica all'avvio: se non si sente questa, il telefono sta
+        // bloccando la vibrazione alle app (o non ha il vibratore)
+        pad.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                append("PROVA AUTOMATICA all'avvio: 700 ms di vibrazione");
+                doMethod(8);
+            }
+        }, 900);
+    }
+
+    private void avvisi() {
+        StringBuilder w = new StringBuilder();
+        if (vib == null || !vib.hasVibrator()) {
+            w.append("NESSUN VIBRATORE UTILIZZABILE: nessuna app potra' vibrare.\n");
+        }
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null && pm.isPowerSaveMode()) {
+                w.append("Risparmio energetico attivo: su alcuni telefoni blocca la vibrazione.\n");
+            }
+        } catch (Throwable ignored) { }
+        if (w.length() > 0) {
+            banner.setText(w.toString().trim());
+            banner.setVisibility(View.VISIBLE);
+        }
     }
 
     private String deviceInfo() {
@@ -88,7 +122,18 @@ public class MainActivity extends Activity {
         s.append("vibratore: ").append(has ? "SI" : "NO");
         if (Build.VERSION.SDK_INT >= 26 && vib != null) {
             s.append(" · ampiezza controllabile: ").append(vib.hasAmplitudeControl() ? "SI" : "NO");
+            try { s.append(" · id ").append(vib.getId()); } catch (Throwable ignored) { }
         }
+        s.append("\n");
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            s.append("risparmio energetico: ").append(pm != null && pm.isPowerSaveMode() ? "ATTIVO" : "no");
+        } catch (Throwable ignored) { }
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            int f = nm == null ? 0 : nm.getCurrentInterruptionFilter();
+            s.append(" · non disturbare: ").append(f == NotificationManager.INTERRUPTION_FILTER_ALL ? "no" : "ATTIVO");
+        } catch (Throwable ignored) { }
         s.append("\n");
         int haptic = -1;
         try {
@@ -157,6 +202,14 @@ public class MainActivity extends Activity {
         mode.setPadding(0, dp(4), 0, 0);
         root.addView(mode);
 
+        banner = new TextView(this);
+        banner.setTextColor(Color.rgb(255, 200, 90));
+        banner.setTextSize(12);
+        banner.setTypeface(null, 1);
+        banner.setPadding(0, dp(2), 0, dp(2));
+        banner.setVisibility(View.GONE);
+        root.addView(banner);
+
         info = new TextView(this);
         info.setTextColor(Color.rgb(150, 152, 165));
         info.setTextSize(11);
@@ -222,6 +275,24 @@ public class MainActivity extends Activity {
             }
         }), btnLp());
         root.addView(tools);
+
+        LinearLayout tools2 = new LinearLayout(this);
+        tools2.setOrientation(LinearLayout.HORIZONTAL);
+        tools2.addView(smallButton("VIBRA 700 ms", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                taps++;
+                doMethod(8);
+                renderPad();
+            }
+        }), btnLp());
+        tools2.addView(smallButton("IMPOSTAZIONI VIBRAZIONE", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                apriImpostazioni();
+            }
+        }), btnLp());
+        root.addView(tools2);
 
         logWrap = new ScrollView(this);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -318,6 +389,14 @@ public class MainActivity extends Activity {
                 case 7:
                     openWeb();
                     break;
+                case 8:
+                    if (vib == null) { ok = false; extra = "vibratore assente"; break; }
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        vib.vibrate(VibrationEffect.createOneShot(700, 255));
+                    } else {
+                        vib.vibrate(700);
+                    }
+                    break;
                 default:
                     ok = false;
                     extra = "metodo sconosciuto";
@@ -332,6 +411,19 @@ public class MainActivity extends Activity {
         append("#" + taps + " " + label + " -> " + esito(ok, extra)
                 + (m < 4 ? (has ? " [vibratore presente]" : " [NESSUN VIBRATORE]") : "")
                 + " (" + dt + " ms)");
+    }
+
+    private void apriImpostazioni() {
+        append("apro le impostazioni audio/vibrazione di sistema");
+        try {
+            startActivity(new Intent(Settings.ACTION_SOUND_SETTINGS));
+        } catch (Throwable t) {
+            try {
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+            } catch (Throwable t2) {
+                append("impossibile aprire le impostazioni: " + t2.getMessage());
+            }
+        }
     }
 
     private void provaTutti() {
