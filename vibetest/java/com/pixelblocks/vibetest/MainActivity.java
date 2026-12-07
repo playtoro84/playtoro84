@@ -8,6 +8,7 @@ import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.app.NotificationManager;
@@ -45,7 +46,11 @@ public class MainActivity extends Activity {
             "Haptic LONG_PRESS",
             "Suono tasto FX_KEY_CLICK",
             "Ponte WebView",
-            "Vibrazione lunga 700 ms"
+            "Vibrazione lunga 700 ms",
+            "Canale sveglia",
+            "Canale notifica",
+            "Canale media",
+            "Canale tocco"
     };
 
     private Vibrator vib;
@@ -90,8 +95,15 @@ public class MainActivity extends Activity {
         pad.postDelayed(new Runnable() {
             @Override
             public void run() {
-                append("PROVA AUTOMATICA all'avvio: 700 ms di vibrazione");
-                doMethod(8);
+                append("PROVA AUTOMATICA all'avvio: 700 ms sul canale sveglia");
+                doMethod(9);
+                pad.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        append("PROVA AUTOMATICA: 700 ms sul canale notifica");
+                        doMethod(10);
+                    }
+                }, 1200);
             }
         }, 900);
     }
@@ -225,6 +237,14 @@ public class MainActivity extends Activity {
             row.addView(methodButton(pair[1]), btnLp());
             root.addView(row);
         }
+
+        // canale d'uso: su Android 13+ il sistema puo' scartare una vibrazione
+        // etichettata come "tocco" se il feedback tattile e' spento
+        LinearLayout canali = new LinearLayout(this);
+        canali.setOrientation(LinearLayout.HORIZONTAL);
+        int[] usi = {9, 10, 11, 12, 13};
+        for (int u : usi) canali.addView(methodButton(u), btnLp());
+        root.addView(canali);
 
         stage = new FrameLayout(this);
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
@@ -397,6 +417,30 @@ public class MainActivity extends Activity {
                         vib.vibrate(700);
                     }
                     break;
+                case 9:
+                    ok = vibCanale(700, VibrationAttributes.USAGE_ALARM);
+                    if (!ok) extra = "API troppo vecchia per i canali";
+                    break;
+                case 10:
+                    ok = vibCanale(700, VibrationAttributes.USAGE_NOTIFICATION);
+                    if (!ok) extra = "API troppo vecchia per i canali";
+                    break;
+                case 11:
+                    ok = vibCanale(700, VibrationAttributes.USAGE_MEDIA);
+                    if (!ok) extra = "API troppo vecchia per i canali";
+                    break;
+                case 12:
+                    ok = vibCanale(700, VibrationAttributes.USAGE_TOUCH);
+                    if (!ok) extra = "API troppo vecchia per i canali";
+                    break;
+                case 13:
+                    if (vib == null) { ok = false; extra = "vibratore assente"; break; }
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        vib.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK));
+                    } else {
+                        vib.vibrate(60);
+                    }
+                    break;
                 default:
                     ok = false;
                     extra = "metodo sconosciuto";
@@ -411,6 +455,15 @@ public class MainActivity extends Activity {
         append("#" + taps + " " + label + " -> " + esito(ok, extra)
                 + (m < 4 ? (has ? " [vibratore presente]" : " [NESSUN VIBRATORE]") : "")
                 + " (" + dt + " ms)");
+    }
+
+    /** Vibra su un canale d'uso preciso (Android 13+). false se non supportato. */
+    private boolean vibCanale(int ms, int usage) {
+        if (vib == null) return false;
+        if (Build.VERSION.SDK_INT < 33) return false;
+        VibrationEffect eff = VibrationEffect.createOneShot(ms, 255);
+        vib.vibrate(eff, VibrationAttributes.createForUsage(usage));
+        return true;
     }
 
     private void apriImpostazioni() {
@@ -428,7 +481,7 @@ public class MainActivity extends Activity {
 
     private void provaTutti() {
         append("--- prova di tutti i metodi, 600 ms di pausa ---");
-        for (int i = 0; i < 7; i++) {
+        for (int i = 0; i < 14; i++) {
             final int m = i;
             pad.postDelayed(new Runnable() {
                 @Override

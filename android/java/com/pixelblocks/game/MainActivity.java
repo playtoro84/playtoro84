@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.View;
@@ -69,6 +70,17 @@ public class MainActivity extends Activity {
                     try {
                         Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
                         if (v == null || !v.hasVibrator()) return;
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            // canale sveglia: Android non la scarta quando il
+                            // feedback al tocco e' spento (cosa che succede al
+                            // canale "tocco" usato di default)
+                            try {
+                                v.vibrate(
+                                        VibrationEffect.createOneShot(d, 255),
+                                        VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM));
+                                return;
+                            } catch (Exception ignored) { /* prova senza canale */ }
+                        }
                         if (Build.VERSION.SDK_INT >= 26) {
                             // ampiezza piena: si sente anche con la vibrazione
                             // "al tocco" delle impostazioni spenta
