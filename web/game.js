@@ -70,9 +70,11 @@
     attack: { label: 'ATTACCO 2:00', time: 120000 }
   };
 
-  // in ATTACCO il tempo si guadagna chiudendo righe: una riga vale 1 secondo,
-  // una doppia 5, una tripla 10, una quadrupla 15, cinque o piu' 20
-  var TIME_BONUS = [0, 1, 5, 10, 15, 20];
+  // in ATTACCO il tempo si guadagna chiudendo righe. Una chiusura costa circa
+  // due secondi di gioco (risalita + scoppio + movimento), quindi la prima
+  // riga ne restituisce 2 (chiudere non e' mai una perdita) e ogni riga in
+  // piu' nello stesso scoppio ne aggiunge 3: 2, 5, 8, 11, 14.
+  var TIME_BONUS = [0, 2, 5, 8, 11, 14];
   var TIME_MAX = 599;   // il cronometro si ferma a 9:59
 
   var APP_VER = (function () {
@@ -2783,7 +2785,7 @@
       '<li>Il <b>LIVELLO</b> sale con il <b>punteggio</b> (prima soglia 1200, poi sempre pi\u00f9 in l\u00e0) e non si ferma: fino al <b>sesto livello</b> le righe arrivano pi\u00f9 strette e pi\u00f9 dure, oltre la difficolt\u00e0 resta ferma ma il livello continua a salire.</li>' +
       '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>: <b>MARTELLO</b> (toglie un pezzo) o <b>RAZZO</b> (toglie tutta la riga). La <b>BOMBA</b> non c\u2019\u00e8 pi\u00f9: al suo posto arriva il blocco scintilla.</li>' +
       '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio. I record sono separati.</li>' +
-      '<li><b>TEMPO IN ATTACCO</b>: ogni riga chiusa restituisce secondi. <b>Una riga +1s</b>, <b>doppia +5s</b>, <b>tripla +10s</b>, <b>quadrupla +15s</b>, <b>cinque o pi\u00f9 +20s</b> (si ferma a 9:59). Le chiusure a catena danno il bonus a ogni giro.</li>' +
+      '<li><b>TEMPO IN ATTACCO</b>: ogni riga chiusa restituisce secondi. <b>Una riga +2s</b>, <b>doppia +5s</b>, <b>tripla +8s</b>, <b>quadrupla +11s</b>, <b>cinque o pi\u00f9 +14s</b> (si ferma a 9:59). Le chiusure a catena danno il bonus a ogni giro.</li>' +
       '<li>Pi\u00f9 righe insieme o a catena = <b>combo</b> fino a x4.</li>' +
       '<li>Se la pila <b>tocca il soffitto</b> la partita finisce, a meno che in tavola ci sia un <b>BLOCCO SCINTILLA</b>: si accende e brucia le <b>due righe in alto e le due in basso</b>, la pila scende di quattro righe e si continua.</li>' +
       '</ul>' +
