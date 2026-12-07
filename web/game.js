@@ -2702,9 +2702,17 @@
         stat('TURNI', live ? S.turn : 0) +
       '</div>';
 
+    // modalita' come riga leggera: e' un'opzione, non la seconda CTA del menu
+    var modeRow =
+      '<button class="mode-row" data-act="mode" type="button">' +
+        '<span class="mode-k">MODALIT&Agrave;</span>' +
+        '<span class="mode-v">' + MODES[S.mode].label + '</span>' +
+        '<span class="mode-x">CAMBIA</span>' +
+      '</button>';
+
     var body = live
       ? '<button class="btn primary big" data-act="resume">' +
-          '<span class="btn-ico">&#9654;</span>' +
+          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
           '<span class="btn-txt">CONTINUA<small>' + MODES[S.mode].label + ' &middot; ' + S.score + ' punti</small></span>' +
         '</button>' +
         '<div class="menu-row">' +
@@ -2712,19 +2720,19 @@
           '<button class="btn half" data-act="mode">MODALIT&Agrave;<small>' + MODES[S.mode].label + '</small></button>' +
         '</div>'
       : '<button class="btn primary big" data-act="new">' +
-          '<span class="btn-ico">&#9654;</span>' +
+          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
           '<span class="btn-txt">GIOCA<small>nuova partita</small></span>' +
         '</button>' +
-        '<button class="btn" data-act="mode">MODALIT&Agrave; <small>' + MODES[S.mode].label + '</small></button>';
+        modeRow;
 
     showSheet(head +
       '<div class="menu-actions">' + body +
       '<div class="menu-row">' +
         '<button class="btn half ghost" data-act="sound">' +
-          '<span class="btn-ico">' + (S.sound ? '&#128266;' : '&#128263;') + '</span>SUONI<small>' + (S.sound ? 'ON' : 'OFF') + '</small>' +
+          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-' + (S.sound ? 'sound' : 'mute') + '"/></svg>SUONI<small>' + (S.sound ? 'ON' : 'OFF') + '</small>' +
         '</button>' +
         '<button class="btn half ghost" data-act="help">' +
-          '<span class="btn-ico">?</span>COME SI GIOCA' +
+          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-help"/></svg>COME SI GIOCA' +
         '</button>' +
       '</div>' +
       '</div>' +

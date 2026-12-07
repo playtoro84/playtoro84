@@ -12,18 +12,50 @@
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- icone a blocchi: un solo tratto per tutta l'app (niente emoji) -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="i-trophy" viewBox="0 0 16 16">
+      <path d="M5 1h6v1H5zM4 2h8v1H4zM3 3h10v1H3zM2 4h2v3H2zM12 4h2v3h-2zM4 4h8v2H4zM5 6h6v2H5zM6 8h4v1H6zM7 9h2v2H7zM5 11h6v1H5zM4 12h8v2H4z"/>
+    </symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16">
+      <path fill-rule="evenodd" d="M7 1h2v3H7zM7 12h2v3H7zM1 7h3v2H1zM12 7h3v2h-3zM2 2h2v2H2zM12 2h2v2h-2zM2 12h2v2H2zM12 12h2v2h-2zM4 4h8v8H4zM6 6h4v4H6z"/>
+    </symbol>
+    <symbol id="i-hammer" viewBox="0 0 16 16">
+      <path d="M3 2h10v2H3zM2 4h12v2H2zM5 6h6v1H5zM7 7h2v6H7zM6 13h4v2H6z"/>
+    </symbol>
+    <symbol id="i-rocket" viewBox="0 0 16 16">
+      <path d="M7 1h2v2H7zM6 3h4v2H6zM5 5h6v6H5zM3 7h2v4H3zM11 7h2v4h-2zM6 11h4v2H6zM7 13h2v2H7z"/>
+      <rect x="7" y="6" width="2" height="2" fill="#fffdf7" opacity=".9"/>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 16 16">
+      <path d="M5 2h2v12H5zM7 3h2v10H7zM9 5h2v6H9zM11 7h2v2h-2z"/>
+    </symbol>
+    <symbol id="i-sound" viewBox="0 0 16 16">
+      <path d="M2 6h3v4H2zM5 4h2v8H5zM7 2h2v12H7zM11 5h2v6h-2zM14 3h1v10h-1z"/>
+    </symbol>
+    <symbol id="i-mute" viewBox="0 0 16 16">
+      <path d="M2 6h3v4H2zM5 4h2v8H5zM7 2h2v12H7zM10 4h2v2h-2zM13 4h2v2h-2zM11 6h2v2h-2zM10 8h2v2h-2zM13 8h2v2h-2z"/>
+    </symbol>
+    <symbol id="i-help" viewBox="0 0 16 16">
+      <path d="M5 2h6v2H5zM4 4h2v2H4zM10 4h2v3h-2zM8 7h3v2H8zM7 9h2v2H7zM7 12h2v2H7z"/>
+    </symbol>
+  </svg>
+
   <div id="app">
     <header id="hud">
       <div class="hud-side">
-        <span class="ico-trophy">&#127942;</span><span id="best">0</span>
+        <span class="hud-rec"><svg class="pi ico-trophy" aria-hidden="true"><use href="#i-trophy"/></svg><span id="best">0</span></span>
         <i id="levelTag" class="lv-tag">LV 1</i>
         <i id="timerTag" class="lv-tag timer" hidden>2:00</i>
       </div>
       <div class="hud-score-wrap">
+        <span class="hud-score-k">PUNTI</span>
         <div id="score" class="hud-score">0</div>
         <div id="comboTag" class="combo-tag">COMBO</div>
       </div>
-      <button id="btnMenu" class="icon-btn" type="button" aria-label="Menu">&#9881;</button>
+      <button id="btnMenu" class="icon-btn" type="button" aria-label="Menu">
+        <svg class="pi" aria-hidden="true"><use href="#i-gear"/></svg>
+      </button>
     </header>
 
     <div id="stage">
@@ -34,10 +66,10 @@
 
         <div class="powers">
           <button class="pw" data-pw="hammer" type="button">
-            <span class="pw-ico">&#128296;</span><span class="pw-name">MARTELLO</span><i class="pw-n">0</i>
+            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-hammer"/></svg></span><span class="pw-name">MARTELLO</span><i class="pw-n">0</i>
           </button>
           <button class="pw" data-pw="rocket" type="button">
-            <span class="pw-ico">&#128640;</span><span class="pw-name">RAZZO</span><i class="pw-n">0</i>
+            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-rocket"/></svg></span><span class="pw-name">RAZZO</span><i class="pw-n">0</i>
           </button>
         </div>
       </div>

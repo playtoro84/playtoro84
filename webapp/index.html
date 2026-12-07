@@ -1,4 +1,4 @@
-<!-- Pixel Rows 1.39 - versione HTML autonoma (CSS e JS dentro il file).
+<!-- Pixel Rows 1.40 - versione HTML autonoma (CSS e JS dentro il file).
      Stesso gioco dell'APK: apri questo file in Safari su iPhone/iPad
      oppure condividilo per mail/AirDrop. Nessuna connessione richiesta. -->
 <!DOCTYPE html>
@@ -7,7 +7,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#f7f3ea" />
-<meta name="app-version" content="1.39" />
+<meta name="app-version" content="1.40" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Pixel Rows</title>
@@ -89,6 +89,15 @@ body {
   82% { transform: translate3d(-3px, 2px, 0) rotate(-0.15deg); }
 }
 
+/* icone a blocchi (SVG sprite in index.html): stesso tratto, stesso colore */
+.pi {
+  display: block;
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+  flex: 0 0 auto;
+}
+
 /* ---------- HUD ---------- */
 #hud {
   width: 100%;
@@ -103,20 +112,27 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-width: 86px;
+  min-width: 0;
   font-size: 16px;
   color: #9a6b1f;
   text-shadow: 1px 1px 0 #fffdf6;
 }
 
+.hud-rec {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  letter-spacing: 0.5px;
+}
+
 .lv-tag {
   display: inline-block;
-  padding: 1px 5px 2px;
+  padding: 2px 6px 3px;
   border-radius: 7px;
   font-style: normal;
-  font-size: 8px;
-  line-height: 1.3;
-  letter-spacing: 1px;
+  font-size: 9.5px;
+  line-height: 1.25;
+  letter-spacing: 0.6px;
   color: #fffdf7;
   background: linear-gradient(180deg, #8fae6e, #6f8a52);
   box-shadow:
@@ -194,27 +210,39 @@ body {
 }
 
 .ico-trophy {
-  font-size: 18px;
-  filter: drop-shadow(0 1px 0 rgba(160, 120, 70, 0.35));
+  width: 17px;
+  height: 17px;
+  color: #b98427;
+  filter: drop-shadow(0 1px 0 rgba(160, 120, 70, 0.3));
 }
 
 .hud-score-wrap {
+  margin-left: auto;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-end;
   line-height: 1;
 }
 
+/* il punteggio e' il numero principale: etichetta sopra, combo sotto */
+.hud-score-k {
+  margin-bottom: 1px;
+  font-size: 8.5px;
+  letter-spacing: 2.2px;
+  color: #a08256;
+  text-shadow: 1px 1px 0 #fffdf6;
+}
+
 .hud-score {
-  font-size: 33px;
-  letter-spacing: 2px;
+  font-size: clamp(25px, 7.4vw, 33px);
+  letter-spacing: 1.5px;
   color: #4a3a26;
   text-shadow: 2px 2px 0 #fffdf6, 4px 4px 0 rgba(150, 115, 65, 0.22);
 }
 
 .combo-tag {
-  height: 13px;
-  margin-top: 3px;
+  height: 12px;
+  margin-top: 2px;
   font-size: 11px;
   letter-spacing: 2px;
   color: #1f8a5b;
@@ -263,9 +291,15 @@ body {
 .icon-btn {
   width: 42px;
   height: 42px;
-  font-size: 20px;
+  flex: 0 0 auto;
   display: grid;
   place-items: center;
+}
+
+.icon-btn .pi {
+  width: 22px;
+  height: 22px;
+  opacity: 0.85;
 }
 
 /* ---------- Board ---------- */
@@ -329,10 +363,12 @@ body {
 .cell {
   position: relative;
   border-radius: 4px;
-  background: #e4d7bd;
+  /* caselle vuote piu' scure del legno: la griglia si legge e i blocchi
+     colorati staccano subito */
+  background: #dccdaf;
   box-shadow:
-    inset 2px 2px 0 rgba(135, 100, 60, 0.28),
-    inset -2px -2px 0 rgba(255, 255, 255, 0.8);
+    inset 2px 2px 0 rgba(125, 92, 52, 0.34),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.78);
 }
 
 .cb {
@@ -700,9 +736,9 @@ body {
 .hint {
   margin-top: auto;
   padding-bottom: 4px;
-  font-size: 10px;
-  letter-spacing: 1px;
-  color: rgba(64, 55, 44, 0.55);
+  font-size: 10.5px;
+  letter-spacing: 0.7px;
+  color: rgba(64, 55, 44, 0.66);
   text-align: center;
 }
 
@@ -1154,8 +1190,8 @@ body {
 
 .stat-k {
   display: block;
-  font-size: 8px;
-  letter-spacing: 1.4px;
+  font-size: 9px;
+  letter-spacing: 1.2px;
   color: #a08256;
 }
 
@@ -1179,8 +1215,9 @@ body {
 }
 
 .btn-ico {
-  font-size: 15px;
-  line-height: 1;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
 }
 
 .btn-txt {
@@ -1219,8 +1256,9 @@ body {
 
 .btn.half .btn-ico {
   display: block;
-  margin-bottom: 2px;
-  font-size: 14px;
+  margin: 0 auto 3px;
+  width: 15px;
+  height: 15px;
 }
 
 .btn.ghost {
@@ -1276,8 +1314,14 @@ body {
 }
 
 @media (max-height: 720px) {
-  .hud-score { font-size: 27px; }
+  .hud-score { font-size: 24px; }
   .hint { font-size: 9px; }
+}
+
+@media (max-width: 359px) {
+  .lv-tag { font-size: 8.5px; padding: 2px 4px; }
+  .lv-tag.timer { min-width: 54px; font-size: 15px; }
+  .hud-side { font-size: 14px; gap: 4px; }
 }
 
 /* ---------- Menu principale a schermo pieno ---------- */
@@ -1334,7 +1378,7 @@ body {
 
 .sheet.menu .stats { gap: 8px; margin: 0; }
 .sheet.menu .stat { padding: 12px 6px 10px; }
-.sheet.menu .stat-k { font-size: 9px; letter-spacing: 1.6px; }
+.sheet.menu .stat-k { font-size: 9.5px; letter-spacing: 1.4px; }
 .sheet.menu .stat-v { margin-top: 4px; font-size: clamp(20px, 6vw, 28px); }
 
 /* riga che spiega il blocco scintilla: riempie il centro del menu */
@@ -1424,18 +1468,30 @@ body.targeting .cell {
 
 .pw {
   position: relative;
-  height: 58px;
+  height: 50px;
   padding: 2px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 1px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -2px 0 rgba(150, 110, 65, 0.22),
+    0 2px 0 #c8a878,
+    0 3px 9px rgba(140, 105, 60, 0.16);
 }
 
 .pw-ico {
-  font-size: 22px;
-  line-height: 1;
+  display: block;
+  width: 18px;
+  height: 18px;
+  color: #8a5f2c;
+}
+
+.pw-ico .pi {
+  width: 100%;
+  height: 100%;
 }
 
 .pw-name {
@@ -1448,15 +1504,15 @@ body.targeting .cell {
   position: absolute;
   top: -7px;
   right: -4px;
-  min-width: 21px;
-  height: 21px;
+  min-width: 18px;
+  height: 18px;
   padding: 0 4px;
-  border-radius: 11px;
+  border-radius: 9px;
   background: #fffdf7;
   color: #8a5a1e;
   font-style: normal;
-  font-size: 11px;
-  line-height: 21px;
+  font-size: 10px;
+  line-height: 18px;
   text-align: center;
   box-shadow: 0 0 0 2px rgba(192, 150, 99, 0.75);
 }
@@ -1490,9 +1546,55 @@ body.targeting .cell {
 }
 
 @media (max-height: 720px) {
-  .pw { height: 50px; }
-  .pw-ico { font-size: 18px; }
+  .pw { height: 45px; }
+  .pw-ico { width: 16px; height: 16px; }
   .pw-name { font-size: 9px; }
+}
+
+/* ---------- riga MODALITA del menu: opzione, non seconda CTA ---------- */
+.mode-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  margin: 0;
+  padding: 8px 11px;
+  font-family: inherit;
+  font-weight: 700;
+  text-align: left;
+  border: 0;
+  border-radius: 9px;
+  color: #5b4026;
+  background: linear-gradient(180deg, rgba(255, 253, 246, 0.92), rgba(247, 238, 219, 0.72));
+  box-shadow: inset 0 0 0 2px rgba(192, 150, 99, 0.42);
+  cursor: pointer;
+  transition: transform 0.06s, box-shadow 0.15s;
+}
+
+.mode-row:active {
+  transform: translateY(1px);
+}
+
+.mode-row .mode-k {
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  color: #a08256;
+}
+
+.mode-row .mode-v {
+  margin-left: auto;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: #4a3a26;
+}
+
+.mode-row .mode-x {
+  padding-left: 8px;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #3f9a4a;
+  border-left: 1px solid rgba(192, 150, 99, 0.55);
 }
 
 
@@ -1509,18 +1611,50 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
 <link rel="manifest" href="manifest.webmanifest" />
 </head>
 <body>
+  <!-- icone a blocchi: un solo tratto per tutta l'app (niente emoji) -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="i-trophy" viewBox="0 0 16 16">
+      <path d="M5 1h6v1H5zM4 2h8v1H4zM3 3h10v1H3zM2 4h2v3H2zM12 4h2v3h-2zM4 4h8v2H4zM5 6h6v2H5zM6 8h4v1H6zM7 9h2v2H7zM5 11h6v1H5zM4 12h8v2H4z"/>
+    </symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16">
+      <path fill-rule="evenodd" d="M7 1h2v3H7zM7 12h2v3H7zM1 7h3v2H1zM12 7h3v2h-3zM2 2h2v2H2zM12 2h2v2h-2zM2 12h2v2H2zM12 12h2v2h-2zM4 4h8v8H4zM6 6h4v4H6z"/>
+    </symbol>
+    <symbol id="i-hammer" viewBox="0 0 16 16">
+      <path d="M3 2h10v2H3zM2 4h12v2H2zM5 6h6v1H5zM7 7h2v6H7zM6 13h4v2H6z"/>
+    </symbol>
+    <symbol id="i-rocket" viewBox="0 0 16 16">
+      <path d="M7 1h2v2H7zM6 3h4v2H6zM5 5h6v6H5zM3 7h2v4H3zM11 7h2v4h-2zM6 11h4v2H6zM7 13h2v2H7z"/>
+      <rect x="7" y="6" width="2" height="2" fill="#fffdf7" opacity=".9"/>
+    </symbol>
+    <symbol id="i-play" viewBox="0 0 16 16">
+      <path d="M5 2h2v12H5zM7 3h2v10H7zM9 5h2v6H9zM11 7h2v2h-2z"/>
+    </symbol>
+    <symbol id="i-sound" viewBox="0 0 16 16">
+      <path d="M2 6h3v4H2zM5 4h2v8H5zM7 2h2v12H7zM11 5h2v6h-2zM14 3h1v10h-1z"/>
+    </symbol>
+    <symbol id="i-mute" viewBox="0 0 16 16">
+      <path d="M2 6h3v4H2zM5 4h2v8H5zM7 2h2v12H7zM10 4h2v2h-2zM13 4h2v2h-2zM11 6h2v2h-2zM10 8h2v2h-2zM13 8h2v2h-2z"/>
+    </symbol>
+    <symbol id="i-help" viewBox="0 0 16 16">
+      <path d="M5 2h6v2H5zM4 4h2v2H4zM10 4h2v3h-2zM8 7h3v2H8zM7 9h2v2H7zM7 12h2v2H7z"/>
+    </symbol>
+  </svg>
+
   <div id="app">
     <header id="hud">
       <div class="hud-side">
-        <span class="ico-trophy">&#127942;</span><span id="best">0</span>
+        <span class="hud-rec"><svg class="pi ico-trophy" aria-hidden="true"><use href="#i-trophy"/></svg><span id="best">0</span></span>
         <i id="levelTag" class="lv-tag">LV 1</i>
         <i id="timerTag" class="lv-tag timer" hidden>2:00</i>
       </div>
       <div class="hud-score-wrap">
+        <span class="hud-score-k">PUNTI</span>
         <div id="score" class="hud-score">0</div>
         <div id="comboTag" class="combo-tag">COMBO</div>
       </div>
-      <button id="btnMenu" class="icon-btn" type="button" aria-label="Menu">&#9881;</button>
+      <button id="btnMenu" class="icon-btn" type="button" aria-label="Menu">
+        <svg class="pi" aria-hidden="true"><use href="#i-gear"/></svg>
+      </button>
     </header>
 
     <div id="stage">
@@ -1531,10 +1665,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
 
         <div class="powers">
           <button class="pw" data-pw="hammer" type="button">
-            <span class="pw-ico">&#128296;</span><span class="pw-name">MARTELLO</span><i class="pw-n">0</i>
+            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-hammer"/></svg></span><span class="pw-name">MARTELLO</span><i class="pw-n">0</i>
           </button>
           <button class="pw" data-pw="rocket" type="button">
-            <span class="pw-ico">&#128640;</span><span class="pw-name">RAZZO</span><i class="pw-n">0</i>
+            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-rocket"/></svg></span><span class="pw-name">RAZZO</span><i class="pw-n">0</i>
           </button>
         </div>
       </div>
@@ -4255,9 +4389,17 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         stat('TURNI', live ? S.turn : 0) +
       '</div>';
 
+    // modalita' come riga leggera: e' un'opzione, non la seconda CTA del menu
+    var modeRow =
+      '<button class="mode-row" data-act="mode" type="button">' +
+        '<span class="mode-k">MODALIT&Agrave;</span>' +
+        '<span class="mode-v">' + MODES[S.mode].label + '</span>' +
+        '<span class="mode-x">CAMBIA</span>' +
+      '</button>';
+
     var body = live
       ? '<button class="btn primary big" data-act="resume">' +
-          '<span class="btn-ico">&#9654;</span>' +
+          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
           '<span class="btn-txt">CONTINUA<small>' + MODES[S.mode].label + ' &middot; ' + S.score + ' punti</small></span>' +
         '</button>' +
         '<div class="menu-row">' +
@@ -4265,19 +4407,19 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
           '<button class="btn half" data-act="mode">MODALIT&Agrave;<small>' + MODES[S.mode].label + '</small></button>' +
         '</div>'
       : '<button class="btn primary big" data-act="new">' +
-          '<span class="btn-ico">&#9654;</span>' +
+          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
           '<span class="btn-txt">GIOCA<small>nuova partita</small></span>' +
         '</button>' +
-        '<button class="btn" data-act="mode">MODALIT&Agrave; <small>' + MODES[S.mode].label + '</small></button>';
+        modeRow;
 
     showSheet(head +
       '<div class="menu-actions">' + body +
       '<div class="menu-row">' +
         '<button class="btn half ghost" data-act="sound">' +
-          '<span class="btn-ico">' + (S.sound ? '&#128266;' : '&#128263;') + '</span>SUONI<small>' + (S.sound ? 'ON' : 'OFF') + '</small>' +
+          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-' + (S.sound ? 'sound' : 'mute') + '"/></svg>SUONI<small>' + (S.sound ? 'ON' : 'OFF') + '</small>' +
         '</button>' +
         '<button class="btn half ghost" data-act="help">' +
-          '<span class="btn-ico">?</span>COME SI GIOCA' +
+          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-help"/></svg>COME SI GIOCA' +
         '</button>' +
       '</div>' +
       '</div>' +
