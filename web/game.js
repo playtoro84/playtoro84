@@ -184,6 +184,11 @@
     best: 0,
     bestAttack: 0,
     combo: 0,
+    bestCombo: 0,               // combo piu' alta della partita in corso
+    rows: 0,                    // righe chiuse nella partita in corso
+    timeGained: 0,              // millisecondi regalati dai bonus tempo in ATTACCO
+    beatRecord: false,          // questa partita ha gia' superato il record
+    prevRecord: 0,              // il record com'era prima di essere superato
     powers: { hammer: 0, rocket: 0 },
     armed: null,
     sound: true,
@@ -218,7 +223,7 @@
     if (!S.hasGame || S.over) return;
     try {
       localStorage.setItem(GAME_KEY, JSON.stringify({
-        v: 3,
+        v: 4,
         cellColor: Array.prototype.slice.call(S.cellColor),
         cellId: Array.prototype.slice.call(S.cellId),
         hp: Array.prototype.slice.call(S.hp),
@@ -229,6 +234,11 @@
         score: S.score,
         best: S.best,
         combo: S.combo,
+        bestCombo: S.bestCombo,
+        rows: S.rows,
+        timeGained: S.timeGained,
+        beatRecord: S.beatRecord,
+        prevRecord: S.prevRecord,
         powers: S.powers,
         turn: S.turn,
         level: S.level,
@@ -263,6 +273,11 @@
       if (typeof o.best === 'number' && o.best > S.best) S.best = o.best;
       if (typeof o.bestAttack === 'number' && o.bestAttack > S.bestAttack) S.bestAttack = o.bestAttack;
       S.combo = o.combo | 0;
+      S.bestCombo = Math.max(S.combo, o.bestCombo | 0);
+      S.rows = Math.max(0, o.rows | 0);
+      S.timeGained = Math.max(0, o.timeGained | 0);
+      S.beatRecord = !!o.beatRecord;
+      S.prevRecord = Math.max(0, o.prevRecord | 0);
       S.powers = {
         hammer: Math.max(0, (o.powers && o.powers.hammer) | 0),
         rocket: Math.max(0, (o.powers && o.powers.rocket) | 0)
@@ -654,7 +669,7 @@
         // un po' piu' grande, quando compare si stringe
         fitLayout();
       }
-      timerEl.classList.remove('low');
+      timerEl.classList.remove('low', 'full');
       return;
     }
     var left = Math.max(0, Math.ceil(S.time / 1000));
@@ -666,22 +681,45 @@
     }
     timerEl.textContent = m + ':' + (ss < 10 ? '0' : '') + ss;
     timerEl.classList.toggle('low', S.time <= 15000);
+    // al tetto il cronometro lo dice: niente piu' bonus buttati in silenzio.
+    // La fascia e' di 3 secondi, cosi' dopo l'ultimo bonus resta visibile
+    // invece di spegnersi al tick successivo
+    timerEl.classList.toggle('full', S.time >= (TIME_MAX - 3) * 1000);
   }
 
   // riga chiusa in ATTACCO: secondi guadagnati, con il lampo sul cronometro
   // e il "+5s" che sale sopra la tavola
+  var capToastAt = 0;
+  // al tetto si avvisa, senza ripetere il messaggio a ogni riga
+  function showTimeCap() {
+    var now = Date.now();
+    if (now - capToastAt < 3500) return;
+    capToastAt = now;
+    timerEl.classList.remove('gain');
+    void timerEl.offsetWidth;
+    timerEl.classList.add('gain');
+    setTimeout(function () { timerEl.classList.remove('gain'); }, 750);
+    showToast('TEMPO AL MASSIMO (9:59) \u00b7 bonus non aggiunto');
+  }
+
   function addTime(rows) {
     if (S.mode !== 'attack' || S.over || !S.hasGame) return 0;
     var secs = TIME_BONUS[Math.min(rows, 5)];
     if (!secs) return 0;
-    S.time = Math.min(TIME_MAX * 1000, S.time + secs * 1000);
+    var room = TIME_MAX * 1000 - S.time;
+    if (room <= 0) { showTimeCap(); return 0; }
+    // quanto entra davvero: al tetto si aggiunge solo lo spazio rimasto
+    var added = Math.min(room, secs * 1000);
+    S.time += added;
+    S.timeGained += added;
     renderTimer();
     timerEl.classList.remove('gain');
     void timerEl.offsetWidth;
     timerEl.classList.add('gain');
     setTimeout(function () { timerEl.classList.remove('gain'); }, 750);
-    popTime(secs);
-    return secs;
+    popTime(added / 1000);
+    if (S.time >= TIME_MAX * 1000) showTimeCap();
+    return added / 1000;
   }
 
   function clockTick() {
@@ -706,6 +744,9 @@
   // tempo finito: si aspetta la fine della mossa in corso, poi si chiude
   function endAttack() {
     if (S.over) return;
+    // un bonus arrivato mentre l'orologio segnava zero rimette tempo: la
+    // partita continua invece di chiudersi con i secondi appena guadagnati
+    if (S.time > 0) { renderTimer(); return; }
     if (S.busy) { setTimeout(endAttack, 250); return; }
     gameOver('time');
   }
@@ -750,6 +791,7 @@
   }
 
   function updateCombo() {
+    if (S.combo > S.bestCombo) S.bestCombo = S.combo;
     if (S.combo > 1) {
       comboEl.textContent = 'COMBO x' + S.combo;
       comboEl.classList.add('on');
@@ -1168,6 +1210,7 @@
     var gain = Math.round(base * chainMult) + cracked * 20;
 
     addScore(gain);
+    S.rows += clean;
     popScore('+' + gain, n + chain);
     // in ATTACCO la riga chiusa restituisce anche tempo
     addTime(n);
@@ -1237,6 +1280,9 @@
     S.score += n;
     var rec = S.mode === 'attack' ? 'bestAttack' : 'best';
     if (S.score > S[rec]) {
+      // il record si aggiorna subito, quindi va ricordato com'era PRIMA:
+      // serve al badge "nuovo record" e alla distanza a fine partita
+      if (!S.beatRecord) { S.beatRecord = true; S.prevRecord = S[rec]; }
       S[rec] = S.score;
       saveStore();
       updateBest();
@@ -1926,6 +1972,15 @@
     return S.over;
   }
 
+  // millisecondi in una forma corta: 45s, 1:20
+  function fmtTime(ms) {
+    var s = Math.round(Math.max(0, ms) / 1000);
+    if (s < 60) return s + 's';
+    var m = Math.floor(s / 60);
+    var ss = s % 60;
+    return m + ':' + (ss < 10 ? '0' : '') + ss;
+  }
+
   function gameOver(reason) {
     if (S.over) return;
     S.over = true;
@@ -1937,7 +1992,10 @@
     renderTimer();
     sfxOver();
     var timed = reason === 'time' && S.mode === 'attack';
-    // record separati: classica e attacco non si rubano il primato
+    // record separati: classica e attacco non si rubano il primato. Il
+    // primato PRIMA di questa partita serve al badge e alla distanza
+    var isRecord = S.beatRecord && S.score > 0;
+    var prevBest = S.prevRecord;
     if (S.mode === 'attack') {
       if (S.score > S.bestAttack) { S.bestAttack = S.score; saveStore(); }
     } else if (S.score > S.best) { S.best = S.score; saveStore(); }
@@ -1945,15 +2003,23 @@
     S.hasGame = false;
     clearGame();
     updateBest();
+    var recNow = S.mode === 'attack' ? S.bestAttack : S.best;
     showSheet(
       '<div class="menu-hero small">' + tilesRow() +
         '<h2 class="logo over">' + (timed ? 'TEMPO<span>SCADUTO</span>' : 'GAME<span>OVER</span>') + '</h2>' +
       '</div>' +
       '<div class="final">' + S.score + '</div>' +
-      '<div class="stats">' +
-        stat('RECORD', S.mode === 'attack' ? S.bestAttack : S.best) +
+      (isRecord
+        ? '<div class="record-badge">&#9733; NUOVO RECORD</div>'
+        : (recNow > 0 ? '<div class="record-gap">record ' + recNow +
+            ' &middot; mancano ' + Math.max(0, recNow - S.score) + '</div>' : '')) +
+      '<div class="stats six">' +
+        stat('RIGHE', S.rows) +
+        stat('COMBO', 'x' + S.bestCombo) +
+        (S.mode === 'attack' ? stat('TEMPO', '+' + fmtTime(S.timeGained)) : '') +
         stat('LIVELLO', S.level) +
         stat('TURNI', S.turn) +
+        (isRecord ? stat('PRECEDENTE', prevBest) : stat('RECORD', recNow)) +
       '</div>' +
       '<button class="btn primary big" data-act="new"><span class="btn-ico">&#9654;</span>' +
       '<span class="btn-txt">NUOVA PARTITA<small>punteggio azzerato</small></span></button>' +
@@ -1988,6 +2054,9 @@
     S.hp.fill(0);
     S.score = 0;
     S.combo = 0;
+    S.bestCombo = 0;
+    S.rows = 0;
+    S.timeGained = 0;
     S.spark.fill(0);
     S.nextSpark = SPARK_EVERY;
     S.pendingSpark = 0;
@@ -2024,6 +2093,8 @@
     // niente punti regalati all'avvio
     S.score = 0;
     S.combo = 0;
+    S.beatRecord = false;
+    S.prevRecord = 0;
     S.level = 1;
     S.nextSpark = SPARK_EVERY;
     S.pendingSpark = 0;
@@ -2374,7 +2445,7 @@
     var r = timerEl.getBoundingClientRect();
     var el = document.createElement('div');
     el.className = 'pop time-pop';
-    el.textContent = '+' + secs + 's';
+    el.textContent = '+' + (Math.round(secs * 10) / 10) + 's';
     el.style.left = (r.left + r.width / 2) + 'px';
     el.style.top = (r.bottom + 14) + 'px';
     el.style.fontSize = '24px';
