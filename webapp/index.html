@@ -1,4 +1,4 @@
-<!-- Pixel Rows 1.45 - versione HTML autonoma (CSS e JS dentro il file).
+<!-- Pixel Rows 1.46 - versione HTML autonoma (CSS e JS dentro il file).
      Stesso gioco dell'APK: apri questo file in Safari su iPhone/iPad
      oppure condividilo per mail/AirDrop. Nessuna connessione richiesta. -->
 <!DOCTYPE html>
@@ -7,7 +7,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#f7f3ea" />
-<meta name="app-version" content="1.45" />
+<meta name="app-version" content="1.46" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Pixel Rows</title>
@@ -1739,6 +1739,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     <symbol id="i-cal" viewBox="0 0 16 16">
       <path d="M5 1h2v2H5zM9 1h2v2H9zM1 4h14v2H1zM1 6h2v9H1zM13 6h2v9h-2zM1 13h14v2H1zM4 8h2v2H4zM7 8h2v2H7zM10 8h2v2h-2zM4 11h2v2H4zM7 11h2v2H7z"/>
     </symbol>
+    <symbol id="i-vibe" viewBox="0 0 16 16">
+      <path d="M6 2h4v12H6zM7 3h2v2H7z"/>
+      <path d="M4 5h1v6H4zM11 5h1v6h-1zM2 3h1v10H2zM13 3h1v10h-1z"/>
+    </symbol>
     <symbol id="i-help" viewBox="0 0 16 16">
       <path d="M5 2h6v2H5zM4 4h2v2H4zM10 4h2v3h-2zM8 7h3v2H8zM7 9h2v2H7zM7 12h2v2H7z"/>
     </symbol>
@@ -2017,6 +2021,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     sparkTip: false,           // suggerimento "doppio tocco" gia' mostrato
     armed: null,
     sound: true,
+    vibe: true,               // vibrazione quando esplode una riga
     over: false,
     busy: false,
     turn: 0,
@@ -2037,6 +2042,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       if (o && typeof o.bestDaily === 'number') S.bestDaily = o.bestDaily;
       if (o && (o.mode === 'attack' || o.mode === 'classic')) S.mode = o.mode;
       if (o && typeof o.sound === 'boolean') S.sound = o.sound;
+      if (o && typeof o.vibe === 'boolean') S.vibe = o.vibe;
       if (o && typeof o.sparkTip === 'boolean') S.sparkTip = o.sparkTip;
       if (o && o.bank) {
         S.powers.hammer = clampPower(o.bank.hammer);
@@ -2059,6 +2065,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         bestAttack: S.bestAttack,
         bestDaily: S.bestDaily,
         sound: S.sound,
+        vibe: S.vibe,
         sparkTip: S.sparkTip,
         mode: S.mode === 'daily' ? 'attack' : S.mode,
         bank: { hammer: S.powers.hammer, rocket: S.powers.rocket },
@@ -2333,20 +2340,21 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     noise({ dur: 0.5, vol: vol * 2.1, cut: 4200, cut2: 160, when: when || 0, wet: 0.3 });
   }
 
-  // vibrazione: solo dentro l'APK. La pagina parla con il ponte nativo
-  // (AndroidVibe, in MainActivity): la Vibration API del WebView non e'
-  // affidabile e richiede un gesto utente. Se il ponte manca si prova
-  // comunque navigator.vibrate, ma solo da file://. Sul sito non vibra mai
-  // e NON dipende dall'interruttore SUONI: chi gioca in silenzio la vuole.
-  // Non e' il feedback di sistema "vibrazione al tocco": quella impostazione
-  // puo' restare spenta, qui si chiama direttamente il vibratore.
+  // vibrazione: dall'APK passa dal ponte nativo (AndroidVibe, in
+  // MainActivity) che usa il canale sveglia a ampiezza piena, perche' la
+  // Vibration API del WebView non e' affidabile; se il ponte manca si usa
+  // navigator.vibrate, che funziona nei browser Android (Chrome) e su iOS
+  // non esiste (li' semplicemente non succede niente).
+  // Dipende dall'interruttore VIBRA, non da SUONI: chi gioca in silenzio la
+  // vuole. Non e' il feedback di sistema "vibrazione al tocco": quella
+  // impostazione puo' restare spenta, qui si chiama direttamente il vibratore.
   function buzz(ms) {
+    if (!S.vibe) return;
     ms = Math.max(1, (ms | 0) || 12);
     var bridge = window.AndroidVibe;
     if (bridge && typeof bridge.buzz === 'function') {
       try { bridge.buzz(ms); return; } catch (e) { /* prova sotto */ }
     }
-    if (location.protocol !== 'file:') return;
     if (navigator.vibrate) {
       try { navigator.vibrate(ms); } catch (e) { /* ignora */ }
     }
@@ -4739,10 +4747,14 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         '<button class="btn half ghost" data-act="sound">' +
           '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-' + (S.sound ? 'sound' : 'mute') + '"/></svg>SUONI<small>' + (S.sound ? 'ON' : 'OFF') + '</small>' +
         '</button>' +
-        '<button class="btn half ghost" data-act="help">' +
-          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-help"/></svg>COME SI GIOCA' +
+        '<button class="btn half ghost" data-act="vibe">' +
+          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-vibe"/></svg>VIBRA<small>' + (S.vibe ? 'ON' : 'OFF') + '</small>' +
         '</button>' +
       '</div>' +
+      '<button class="btn ghost big" data-act="help">' +
+        '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-help"/></svg>' +
+        '<span class="btn-txt">COME SI GIOCA</span>' +
+      '</button>' +
       '</div>' +
       '<div class="foot">v' + APP_VER + ' &middot; blocchi scintilla</div>', 'menu');
   }
@@ -4854,6 +4866,14 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       S.sound = !S.sound;
       saveStore();
       if (S.sound) beep(660, 0.08, 'triangle', 0.05);
+      showMenu();
+      return;
+    }
+    if (act === 'vibe') {
+      S.vibe = !S.vibe;
+      saveStore();
+      // conferma: vibra solo quando la si accende
+      if (S.vibe) buzz(45);
       showMenu();
       return;
     }

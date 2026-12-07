@@ -226,6 +226,7 @@
     sparkTip: false,           // suggerimento "doppio tocco" gia' mostrato
     armed: null,
     sound: true,
+    vibe: true,               // vibrazione quando esplode una riga
     over: false,
     busy: false,
     turn: 0,
@@ -246,6 +247,7 @@
       if (o && typeof o.bestDaily === 'number') S.bestDaily = o.bestDaily;
       if (o && (o.mode === 'attack' || o.mode === 'classic')) S.mode = o.mode;
       if (o && typeof o.sound === 'boolean') S.sound = o.sound;
+      if (o && typeof o.vibe === 'boolean') S.vibe = o.vibe;
       if (o && typeof o.sparkTip === 'boolean') S.sparkTip = o.sparkTip;
       if (o && o.bank) {
         S.powers.hammer = clampPower(o.bank.hammer);
@@ -268,6 +270,7 @@
         bestAttack: S.bestAttack,
         bestDaily: S.bestDaily,
         sound: S.sound,
+        vibe: S.vibe,
         sparkTip: S.sparkTip,
         mode: S.mode === 'daily' ? 'attack' : S.mode,
         bank: { hammer: S.powers.hammer, rocket: S.powers.rocket },
@@ -542,20 +545,21 @@
     noise({ dur: 0.5, vol: vol * 2.1, cut: 4200, cut2: 160, when: when || 0, wet: 0.3 });
   }
 
-  // vibrazione: solo dentro l'APK. La pagina parla con il ponte nativo
-  // (AndroidVibe, in MainActivity): la Vibration API del WebView non e'
-  // affidabile e richiede un gesto utente. Se il ponte manca si prova
-  // comunque navigator.vibrate, ma solo da file://. Sul sito non vibra mai
-  // e NON dipende dall'interruttore SUONI: chi gioca in silenzio la vuole.
-  // Non e' il feedback di sistema "vibrazione al tocco": quella impostazione
-  // puo' restare spenta, qui si chiama direttamente il vibratore.
+  // vibrazione: dall'APK passa dal ponte nativo (AndroidVibe, in
+  // MainActivity) che usa il canale sveglia a ampiezza piena, perche' la
+  // Vibration API del WebView non e' affidabile; se il ponte manca si usa
+  // navigator.vibrate, che funziona nei browser Android (Chrome) e su iOS
+  // non esiste (li' semplicemente non succede niente).
+  // Dipende dall'interruttore VIBRA, non da SUONI: chi gioca in silenzio la
+  // vuole. Non e' il feedback di sistema "vibrazione al tocco": quella
+  // impostazione puo' restare spenta, qui si chiama direttamente il vibratore.
   function buzz(ms) {
+    if (!S.vibe) return;
     ms = Math.max(1, (ms | 0) || 12);
     var bridge = window.AndroidVibe;
     if (bridge && typeof bridge.buzz === 'function') {
       try { bridge.buzz(ms); return; } catch (e) { /* prova sotto */ }
     }
-    if (location.protocol !== 'file:') return;
     if (navigator.vibrate) {
       try { navigator.vibrate(ms); } catch (e) { /* ignora */ }
     }
@@ -2948,10 +2952,14 @@
         '<button class="btn half ghost" data-act="sound">' +
           '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-' + (S.sound ? 'sound' : 'mute') + '"/></svg>SUONI<small>' + (S.sound ? 'ON' : 'OFF') + '</small>' +
         '</button>' +
-        '<button class="btn half ghost" data-act="help">' +
-          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-help"/></svg>COME SI GIOCA' +
+        '<button class="btn half ghost" data-act="vibe">' +
+          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-vibe"/></svg>VIBRA<small>' + (S.vibe ? 'ON' : 'OFF') + '</small>' +
         '</button>' +
       '</div>' +
+      '<button class="btn ghost big" data-act="help">' +
+        '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-help"/></svg>' +
+        '<span class="btn-txt">COME SI GIOCA</span>' +
+      '</button>' +
       '</div>' +
       '<div class="foot">v' + APP_VER + ' &middot; blocchi scintilla</div>', 'menu');
   }
@@ -3063,6 +3071,14 @@
       S.sound = !S.sound;
       saveStore();
       if (S.sound) beep(660, 0.08, 'triangle', 0.05);
+      showMenu();
+      return;
+    }
+    if (act === 'vibe') {
+      S.vibe = !S.vibe;
+      saveStore();
+      // conferma: vibra solo quando la si accende
+      if (S.vibe) buzz(45);
       showMenu();
       return;
     }
