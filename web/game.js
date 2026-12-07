@@ -542,13 +542,21 @@
     noise({ dur: 0.5, vol: vol * 2.1, cut: 4200, cut2: 160, when: when || 0, wet: 0.3 });
   }
 
-  // vibrazione: solo dentro l'APK (la pagina gira da file://). Sul sito e su
-  // iOS non si chiama mai; con i suoni spenti non vibra nemmeno
-  function buzz(p) {
-    if (!S.sound) return;
+  // vibrazione: solo dentro l'APK. La pagina parla con il ponte nativo
+  // (AndroidVibe, in MainActivity): la Vibration API del WebView non e'
+  // affidabile e richiede un gesto utente. Se il ponte manca si prova
+  // comunque navigator.vibrate, ma solo da file://. Sul sito non vibra mai
+  // e NON dipende dall'interruttore SUONI: chi gioca in silenzio la vuole.
+  function buzz(ms) {
+    ms = Math.max(1, (ms | 0) || 12);
+    var bridge = window.AndroidVibe;
+    if (bridge && typeof bridge.buzz === 'function') {
+      try { bridge.buzz(ms); return; } catch (e) { /* prova sotto */ }
+    }
     if (location.protocol !== 'file:') return;
-    if (!navigator.vibrate) return;
-    try { navigator.vibrate(p); } catch (e) { /* ignora */ }
+    if (navigator.vibrate) {
+      try { navigator.vibrate(ms); } catch (e) { /* ignora */ }
+    }
   }
 
   // righe chiuse: botto + accordo che cresce con le righe e con la catena.
@@ -591,7 +599,7 @@
       voice({ f: 2093 * jitter(60) * Math.pow(1.12, s), dur: 0.6, type: 'sine', vol: 0.018, when: 0.36 + s * 0.05, wet: 0.7 });
     }
     noise({ dur: 0.7, vol: 0.04, filter: 'highpass', cut: 2600, when: 0.34, wet: 0.5 });
-    buzz([10, 35, 10]);
+    buzz(45);
   }
 
   // il blocco scintilla entra in tavola: campanella che luccica
@@ -3140,6 +3148,7 @@
       gameOver: gameOver,
       detonateSpark: detonateSpark,
       tapSpark: tapSpark,
+      buzz: buzz,
       dailyCfg: dailyCfg,
       startDaily: startDaily,
       recKey: recKey,
