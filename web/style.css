@@ -550,6 +550,16 @@ body {
 }
 
 /* ---------- Blocco scintilla: oro che luccica ---------- */
+/* primo tocco sul blocco scintilla: si accende in attesa del secondo */
+.cell.tap1 {
+  outline: 2px solid rgba(242, 198, 63, 0.95);
+  outline-offset: -2px;
+}
+
+.cell.tap1 .cb {
+  filter: brightness(1.3) saturate(1.15);
+}
+
 .cell.spark .cb,
 .fly.spark,
 .drag-piece .dp.spark {

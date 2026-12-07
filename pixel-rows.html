@@ -1,4 +1,4 @@
-<!-- Pixel Rows 1.41 - versione HTML autonoma (CSS e JS dentro il file).
+<!-- Pixel Rows 1.42 - versione HTML autonoma (CSS e JS dentro il file).
      Stesso gioco dell'APK: apri questo file in Safari su iPhone/iPad
      oppure condividilo per mail/AirDrop. Nessuna connessione richiesta. -->
 <!DOCTYPE html>
@@ -7,7 +7,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#f7f3ea" />
-<meta name="app-version" content="1.41" />
+<meta name="app-version" content="1.42" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Pixel Rows</title>
@@ -565,6 +565,16 @@ body {
 }
 
 /* ---------- Blocco scintilla: oro che luccica ---------- */
+/* primo tocco sul blocco scintilla: si accende in attesa del secondo */
+.cell.tap1 {
+  outline: 2px solid rgba(242, 198, 63, 0.95);
+  outline-offset: -2px;
+}
+
+.cell.tap1 .cb {
+  filter: brightness(1.3) saturate(1.15);
+}
+
 .cell.spark .cb,
 .fly.spark,
 .drag-piece .dp.spark {
@@ -1994,6 +2004,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     prevRecord: 0,              // il record com'era prima di essere superato
     powers: { hammer: 0, rocket: 0 }, // portachiavi: dura anche tra partite
     daily: { date: '', played: false, won: false },
+    sparkTip: false,           // suggerimento "doppio tocco" gia' mostrato
     armed: null,
     sound: true,
     over: false,
@@ -2016,6 +2027,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       if (o && typeof o.bestDaily === 'number') S.bestDaily = o.bestDaily;
       if (o && (o.mode === 'attack' || o.mode === 'classic')) S.mode = o.mode;
       if (o && typeof o.sound === 'boolean') S.sound = o.sound;
+      if (o && typeof o.sparkTip === 'boolean') S.sparkTip = o.sparkTip;
       if (o && o.bank) {
         S.powers.hammer = clampPower(o.bank.hammer);
         S.powers.rocket = clampPower(o.bank.rocket);
@@ -2037,6 +2049,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         bestAttack: S.bestAttack,
         bestDaily: S.bestDaily,
         sound: S.sound,
+        sparkTip: S.sparkTip,
         mode: S.mode === 'daily' ? 'attack' : S.mode,
         bank: { hammer: S.powers.hammer, rocket: S.powers.rocket },
         daily: S.daily
@@ -3196,7 +3209,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       S.pendingSpark--;
       if (placeSpark()) n++;
     }
-    if (n) showToast('BLOCCO SCINTILLA: chiudi la sua riga, fa il botto');
+    if (n) showToast('BLOCCO SCINTILLA: chiudi la riga, o doppio tocco per il botto');
   }
 
   // bomba del blocco scintilla: 3x3 intorno al blocco chiuso, con lampo,
@@ -3260,6 +3273,65 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   function boardEmpty() {
     for (var i = 0; i < S.cellColor.length; i++) if (S.cellColor[i]) return false;
     return true;
+  }
+
+  /* doppio tocco su un blocco scintilla: scoppia dove si trova, senza
+     aspettare che la riga si chiuda. Consuma il blocco, quindi non e' un
+     bottone infinito: e' la stessa bomba, solo guidata a mano. */
+  var sparkTap = { i: -1, at: 0 };
+
+  function tapSpark(i) {
+    if (S.over || S.busy || !S.spark[i]) return;
+    var now = Date.now();
+    if (sparkTap.i === i && now - sparkTap.at < 360) {
+      sparkTap.i = -1;
+      sparkTap.at = 0;
+      detonateSpark(i);
+      return;
+    }
+    sparkTap.i = i;
+    sparkTap.at = now;
+    // primo tocco: il blocco si accende un attimo, cosi' si capisce che ha
+    // risposto e che il secondo tocco e' quello che conta
+    var el = cells[i];
+    el.classList.remove('tap1');
+    void el.offsetWidth;
+    el.classList.add('tap1');
+    setTimeout(function () { el.classList.remove('tap1'); }, 380);
+    if (!S.sparkTip) {
+      S.sparkTip = true;
+      saveStore();
+      showToast('DOPPIO TOCCO sul blocco scintilla: scoppia subito');
+    }
+  }
+
+  async function detonateSpark(i) {
+    if (S.over || S.busy || !S.spark[i]) return;
+    var g = S.gen;
+    S.busy = true;
+
+    // la bomba fa il suo botto (3x3, punti, lampo, tremolio)
+    await sparkBlast([i]);
+    if (S.gen !== g) return;
+
+    await settleAnimated();
+    if (S.gen !== g) return;
+    await resolveRows(0);
+    if (S.gen !== g) return;
+
+    if (boardEmpty()) {
+      await addRisingRowAnimated();
+      await sleep(90);
+      await addRisingRowAnimated();
+      if (S.gen !== g) return;
+      showToast('TAVOLA PULITA! +2 righe');
+    }
+
+    S.busy = false;
+    flushSpark();
+    renderPowers();
+    saveGame();
+    ensurePlayable();
   }
 
   /* ---------------- riga che sale dal basso ---------------- */
@@ -3944,6 +4016,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     S.level = 1;
     // il portachiavi non si azzera: i bonus vinti restano per le partite dopo
     S.armed = null;
+    sparkTap.i = -1;
+    sparkTap.at = 0;
     S.hasGame = true;
     S.time = MODES[S.mode].time || 0;
 
@@ -4446,6 +4520,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       right: right,
       step: step,
       target: bar.col,
+      moved: false,
       marks: []
     };
 
@@ -4458,6 +4533,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   function onDragMove(e) {
     if (!drag) return;
     if (e.cancelable) e.preventDefault();
+    if (Math.abs(e.clientX - drag.startX) > 6) drag.moved = true;
 
     var minX = drag.baseX + (drag.left - drag.baseCol) * drag.step;
     var maxX = drag.baseX + (drag.right - drag.baseCol) * drag.step;
@@ -4491,8 +4567,26 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     var bar = drag.bar;
     var target = drag.target;
     var el = drag.el;
+    var moved = drag.moved;
 
     clearDragMarks();
+
+    // tocco secco su un blocco scintilla: nessuna mossa, nessun turno, solo
+    // il contatore per il doppio tocco. Cosi' la tavola resta subito pronta
+    // per il secondo tocco (niente attesa della scatto/commit).
+    var tapAt = idx(bar.row, bar.col);
+    if (!moved && bar.len === 1 && S.spark[tapAt] && target === bar.col) {
+      instant(function () {
+        cells[tapAt].classList.remove('lifted');
+        if (el.parentNode) el.parentNode.removeChild(el);
+      });
+      window.removeEventListener('pointermove', onDragMove);
+      window.removeEventListener('pointerup', onDragUp);
+      window.removeEventListener('pointercancel', onDragUp);
+      drag = null;
+      tapSpark(tapAt);
+      return;
+    }
 
     // il pezzo resta sollevato (invisibile nella riga) durante lo scatto:
     // quello che si muove e' solo la copia sotto la mano
@@ -4677,7 +4771,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       '<li><b>Blocchi di ghiaccio</b> (solo <b>CLASSICA</b>): sopra il colore del pezzo c&rsquo;è un guscio di ghiaccio e servono <b>due colpi</b>. Al primo il ghiaccio si spezza e resta il blocco, al secondo scoppia. In <b>ATTACCO 2:00</b> non ci sono: ogni blocco cade con un colpo solo.</li>' +
       '<li>Riempi una <b>riga intera</b> e scoppia: <b>+100</b>, e tutto quello che sta sopra scende.</li>' +
       '<li>Se <b>svuoti tutta la tavola</b> arrivano subito <b>due righe</b>.</li>' +
-      '<li>Ogni <b>1000 punti</b> arriva un <b>BLOCCO SCINTILLA</b>: uno solo, dorato e luccicante. Quando la sua riga si chiude <b>esplode</b> e spazza via i blocchi intorno (3x3).</li>' +
+      '<li>Ogni <b>1000 punti</b> arriva un <b>BLOCCO SCINTILLA</b>: uno solo, dorato e luccicante. Quando la sua riga si chiude <b>esplode</b> e spazza via i blocchi intorno (3x3). Puoi anche farlo scoppiare quando vuoi con un <b>doppio tocco</b> sul blocco: esplode dove si trova, al posto della mossa.</li>' +
       '<li>Il <b>LIVELLO</b> sale con il <b>punteggio</b> (prima soglia 1200, poi sempre pi\u00f9 in l\u00e0) e non si ferma: fino al <b>sesto livello</b> le righe arrivano pi\u00f9 strette e pi\u00f9 dure, oltre la difficolt\u00e0 resta ferma ma il livello continua a salire.</li>' +
       '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>: <b>MARTELLO</b> (toglie un pezzo) o <b>RAZZO</b> (toglie tutta la riga). La <b>BOMBA</b> non c\u2019\u00e8 pi\u00f9: al suo posto arriva il blocco scintilla.</li>' +
       '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio; la <b>SFIDA DEL GIORNO</b> segue le regole di ATTACCO ma ha un tentativo al giorno. I record sono separati.</li>' +
@@ -4825,6 +4919,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       nextLevelAt: nextLevelAt,
       grantBonus: grantBonus,
       gameOver: gameOver,
+      detonateSpark: detonateSpark,
+      tapSpark: tapSpark,
       dailyCfg: dailyCfg,
       startDaily: startDaily,
       recKey: recKey,
