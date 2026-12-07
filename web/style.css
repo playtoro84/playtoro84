@@ -1451,26 +1451,28 @@ body.targeting .cell {
   gap: 8px;
 }
 
+/* chip: icona, nome e quantita' sulla stessa riga, meta' altezza di prima */
 .pw {
   position: relative;
-  height: 50px;
-  padding: 2px;
+  height: 38px;
+  padding: 0 9px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 7px;
+  border-radius: 19px;
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.8),
-    inset 0 -2px 0 rgba(150, 110, 65, 0.22),
-    0 2px 0 #c8a878,
-    0 3px 9px rgba(140, 105, 60, 0.16);
+    inset 0 -2px 0 rgba(150, 110, 65, 0.18),
+    0 2px 0 #d2b68c,
+    0 2px 6px rgba(140, 105, 60, 0.14);
 }
 
 .pw-ico {
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 15px;
+  height: 15px;
   color: #8a5f2c;
 }
 
@@ -1480,26 +1482,25 @@ body.targeting .cell {
 }
 
 .pw-name {
-  font-size: 10px;
-  letter-spacing: 1px;
+  font-size: 9.5px;
+  letter-spacing: 0.8px;
   opacity: 0.92;
 }
 
 .pw-n {
-  position: absolute;
-  top: -7px;
-  right: -4px;
-  min-width: 18px;
-  height: 18px;
+  position: static;
+  margin-left: auto;
+  min-width: 17px;
+  height: 17px;
   padding: 0 4px;
-  border-radius: 9px;
+  border-radius: 8px;
   background: #fffdf7;
   color: #8a5a1e;
   font-style: normal;
   font-size: 10px;
-  line-height: 18px;
+  line-height: 17px;
   text-align: center;
-  box-shadow: 0 0 0 2px rgba(192, 150, 99, 0.75);
+  box-shadow: 0 0 0 1.5px rgba(192, 150, 99, 0.75);
 }
 
 .pw[data-empty="1"] {
@@ -1531,9 +1532,90 @@ body.targeting .cell {
 }
 
 @media (max-height: 720px) {
-  .pw { height: 45px; }
-  .pw-ico { width: 16px; height: 16px; }
+  .pw { height: 34px; }
+  .pw-ico { width: 14px; height: 14px; }
   .pw-name { font-size: 9px; }
+}
+
+/* ---------- sfida del giorno ---------- */
+.daily-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 46px;
+  padding: 7px 11px;
+  font-family: inherit;
+  font-weight: 700;
+  text-align: left;
+  border: 0;
+  border-radius: 9px;
+  color: #5b4026;
+  background: linear-gradient(180deg, rgba(255, 250, 235, 0.96), rgba(247, 236, 211, 0.8));
+  box-shadow: inset 0 0 0 2px rgba(210, 170, 80, 0.55);
+  cursor: pointer;
+  transition: transform 0.06s, box-shadow 0.15s;
+}
+
+.daily-row:active { transform: translateY(1px); }
+
+.daily-ico {
+  width: 20px;
+  height: 20px;
+  color: #c08a2a;
+}
+
+.daily-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.daily-txt b {
+  font-size: 10.5px;
+  letter-spacing: 1.1px;
+  color: #6b4a1e;
+}
+
+.daily-txt small {
+  font-size: 9px;
+  letter-spacing: 0.3px;
+  color: #8a6a3a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.daily-st {
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #3f9a4a;
+  white-space: nowrap;
+  border-left: 1px solid rgba(192, 150, 99, 0.55);
+}
+
+.daily-row.done { opacity: 0.66; }
+.daily-row.done .daily-st { color: #a08256; }
+
+/* esito della sfida nella schermata di fine partita */
+.daily-res {
+  margin: 2px 0 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  letter-spacing: 0.6px;
+  color: #8a6a3a;
+  background: rgba(255, 253, 246, 0.7);
+  box-shadow: inset 0 0 0 2px rgba(192, 150, 99, 0.35);
+}
+
+.daily-res.win {
+  color: #2f7a3f;
+  background: rgba(200, 240, 200, 0.45);
+  box-shadow: inset 0 0 0 2px rgba(90, 170, 100, 0.5);
 }
 
 /* ---------- riga MODALITA del menu: opzione, non seconda CTA ---------- */

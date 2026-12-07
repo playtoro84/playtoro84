@@ -22,13 +22,16 @@ mkdir -p "$OUT"
 bash "$ROOT/tools/build-html.sh" "$VNAME" "$OUT/index.html"
 
 python3 - "$ROOT" "$VNAME" "$OUT" <<'PY'
-import json, os, shutil, sys
+import json, os, re, shutil, sys
 
 root, vname, out = sys.argv[1], sys.argv[2], sys.argv[3]
 
-# icona: la stessa dell'APK (192 px bastano per la home di iPhone e Android)
-icon = os.path.join(root, 'android', 'res', 'mipmap-xxxhdpi', 'ic_launcher.png')
-shutil.copyfile(icon, os.path.join(out, 'icon-192.png'))
+# icone e splash iOS gia' pronti in web/icons (li fa tools/make-icons.py):
+# 192 e 512 normali, 512 maskable per Android, 180 per la home di iOS
+icons_dir = os.path.join(root, 'web', 'icons')
+icons = sorted(f for f in os.listdir(icons_dir) if f.endswith('.png'))
+for f in icons:
+    shutil.copyfile(os.path.join(icons_dir, f), os.path.join(out, f))
 
 # manifest: nome, colori, avvio a tutto schermo, icona
 manifest = {
@@ -43,12 +46,13 @@ manifest = {
     'orientation': 'portrait',
     'background_color': '#f7f3ea',
     'theme_color': '#f7f3ea',
-    'icons': [{
-        'src': 'icon-192.png',
-        'sizes': '192x192',
-        'type': 'image/png',
-        'purpose': 'any'
-    }]
+    'id': './',
+    'icons': [
+        {'src': 'icon-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'any'},
+        {'src': 'icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any'},
+        {'src': 'icon-maskable-512.png', 'sizes': '512x512', 'type': 'image/png',
+         'purpose': 'maskable'}
+    ]
 }
 with open(os.path.join(out, 'manifest.webmanifest'), 'w', encoding='utf-8') as f:
     json.dump(manifest, f, ensure_ascii=False, indent=2)
@@ -56,7 +60,7 @@ with open(os.path.join(out, 'manifest.webmanifest'), 'w', encoding='utf-8') as f
 # service worker: mette il gioco in cache, cosi' si apre anche in aereo
 sw = """/* Pixel Rows %s - il gioco resta in cache: si apre anche senza rete. */
 const CACHE = 'pixel-rows-%s';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png'];
+const FILES = %s;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -89,7 +93,7 @@ self.addEventListener('fetch', (e) => {
     }))
   );
 });
-""" % (vname, vname)
+""" % (vname, vname, json.dumps(['./', './index.html', './manifest.webmanifest'] + ['./' + f for f in icons if not f.startswith('splash-')]))
 with open(os.path.join(out, 'sw.js'), 'w', encoding='utf-8') as f:
     f.write(sw)
 
@@ -98,9 +102,23 @@ page = os.path.join(out, 'index.html')
 with open(page, encoding='utf-8') as f:
     html = f.read()
 
-link = '<link rel="manifest" href="manifest.webmanifest" />\n'
+# l'HTML singolo ha l'icona in base64: qui serve il file vero (iOS accetta
+# solo un URL per apple-touch-icon), quindi si toglie e si rimette sotto
+html = re.sub(r'\s*<link rel="apple-touch-icon"[^>]*>\n?', '\n', html)
+
+# iOS: icona della home, barra di stato e schermata di avvio (le splash
+# esistono solo su iOS installata, quindi si aggiungono solo alla webapp)
+head = ['<link rel="manifest" href="manifest.webmanifest" />',
+        '<meta name="apple-mobile-web-app-status-bar-style" content="default" />',
+        '<link rel="apple-touch-icon" href="apple-touch-icon.png" />']
+for w, h, dpr in [(375, 667, 2), (375, 812, 3), (390, 844, 3), (393, 852, 3),
+                  (414, 896, 2), (414, 896, 3), (428, 926, 3), (430, 932, 3)]:
+    head.append('<link rel="apple-touch-startup-image" href="splash-%dx%d.png" media="'
+                '(device-width: %dpx) and (device-height: %dpx) and '
+                '(-webkit-device-pixel-ratio: %d) and (orientation: portrait)" />'
+                % (w * dpr, h * dpr, w, h, dpr))
 if '<link rel="manifest"' not in html:
-    html = html.replace('</head>', link + '</head>', 1)
+    html = html.replace('</head>', '\n'.join(head) + '\n</head>', 1)
 
 register = ('<script>\n'
             '  if (\'serviceWorker\' in navigator) {\n'

@@ -62,13 +62,19 @@
     { label: 'DIFFICILE', gaps: [2, 3], hard: 0.35, colors: 8 }
   ];
 
-  /* due modi di giocare, con lo stesso gioco:
-     CLASSICA  = si va avanti finche' la pila non tocca il soffitto
-     ATTACCO   = due minuti di orologio, conta solo il punteggio */
+  /* tre modi di giocare, con lo stesso gioco:
+     CLASSICA   = si va avanti finche' la pila non tocca il soffitto
+     ATTACCO    = due minuti di orologio, conta solo il punteggio
+     SFIDA      = la sfida del giorno: un tentativo, un obiettivo, un bonus
+                  che resta nel portachiavi e si usa nelle partite dopo */
   var MODES = {
     classic: { label: 'CLASSICA', time: 0 },
-    attack: { label: 'ATTACCO 2:00', time: 120000 }
+    attack: { label: 'ATTACCO 2:00', time: 120000 },
+    daily: { label: 'SFIDA DEL GIORNO', time: 120000 }
   };
+
+  // bonus che si possono tenere da parte: si accumulano partita dopo partita
+  var MAX_POWER = 9;
 
   // in ATTACCO il tempo si guadagna chiudendo righe. Una chiusura costa circa
   // due secondi di gioco (risalita + scoppio + movimento), quindi la prima
@@ -87,6 +93,29 @@
   // posto c'e' il blocco scintilla che arriva ogni 1000 punti)
   var PW_LABEL = { hammer: 'MARTELLO', rocket: 'RAZZO' };
   var PW_KEYS = ['hammer', 'rocket'];
+
+  // ATTACCO e sfida del giorno vanno a tempo (stesse regole, orologio);
+  // CLASSICA finisce quando la pila tocca il soffitto
+  function timedMode() { return S.mode !== 'classic'; }
+  function recKey() {
+    return S.mode === 'classic' ? 'best' : (S.mode === 'daily' ? 'bestDaily' : 'bestAttack');
+  }
+
+  // la sfida del giorno: obiettivo e premio cambiano con la data locale.
+  // Un tentativo al giorno, e il bonus vinto si somma a quelli che hai gia'.
+  function dayIndex() {
+    var d = new Date();
+    return Math.floor((d - new Date(d.getFullYear(), 0, 1)) / 86400000);
+  }
+  function dateKey() {
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+  function dailyCfg() {
+    var k = dayIndex();
+    return { target: 900 + (k % 5) * 100, reward: k % 2 ? 'rocket' : 'hammer' };
+  }
+  function clampPower(n) { return Math.max(0, Math.min(MAX_POWER, n | 0)); }
 
   function $(id) { return document.getElementById(id); }
 
@@ -185,13 +214,15 @@
     score: 0,
     best: 0,
     bestAttack: 0,
+    bestDaily: 0,
     combo: 0,
     bestCombo: 0,               // combo piu' alta della partita in corso
     rows: 0,                    // righe chiuse nella partita in corso
     timeGained: 0,              // millisecondi regalati dai bonus tempo in ATTACCO
     beatRecord: false,          // questa partita ha gia' superato il record
     prevRecord: 0,              // il record com'era prima di essere superato
-    powers: { hammer: 0, rocket: 0 },
+    powers: { hammer: 0, rocket: 0 }, // portachiavi: dura anche tra partite
+    daily: { date: '', played: false, won: false },
     armed: null,
     sound: true,
     over: false,
@@ -211,12 +242,35 @@
       var o = JSON.parse(raw);
       if (o && typeof o.best === 'number') S.best = o.best;
       if (o && typeof o.bestAttack === 'number') S.bestAttack = o.bestAttack;
+      if (o && typeof o.bestDaily === 'number') S.bestDaily = o.bestDaily;
       if (o && (o.mode === 'attack' || o.mode === 'classic')) S.mode = o.mode;
       if (o && typeof o.sound === 'boolean') S.sound = o.sound;
+      if (o && o.bank) {
+        S.powers.hammer = clampPower(o.bank.hammer);
+        S.powers.rocket = clampPower(o.bank.rocket);
+      }
+      if (o && o.daily) {
+        S.daily = { date: String(o.daily.date || ''), played: !!o.daily.played, won: !!o.daily.won };
+      }
+      // giorno nuovo: la sfida torna disponibile
+      if (S.daily.date !== dateKey()) {
+        S.daily = { date: dateKey(), played: false, won: false };
+        saveStore();
+      }
     } catch (e) { /* ignora */ }
   }
   function saveStore() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify({ best: S.best, bestAttack: S.bestAttack, sound: S.sound, mode: S.mode })); } catch (e) { /* ignora */ }
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        best: S.best,
+        bestAttack: S.bestAttack,
+        bestDaily: S.bestDaily,
+        sound: S.sound,
+        mode: S.mode === 'daily' ? 'attack' : S.mode,
+        bank: { hammer: S.powers.hammer, rocket: S.powers.rocket },
+        daily: S.daily
+      }));
+    } catch (e) { /* ignora */ }
   }
 
   // partita in corso: si salva la tavola a ogni turno concluso, cosi' uscendo
@@ -235,6 +289,7 @@
         nextId: S.nextId,
         score: S.score,
         best: S.best,
+        bestDaily: S.bestDaily,
         combo: S.combo,
         bestCombo: S.bestCombo,
         rows: S.rows,
@@ -260,7 +315,7 @@
       var raw = localStorage.getItem(GAME_KEY);
       if (!raw) return false;
       var o = JSON.parse(raw);
-      if (!o || (o.v !== 1 && o.v !== 2 && o.v !== 3)) return false;
+      if (!o || !(o.v >= 1 && o.v <= 4)) return false;
       if (!o.cellColor || o.cellColor.length !== ROWS * COLS) return false;
       if (!o.cellId || o.cellId.length !== ROWS * COLS) return false;
       if (!o.hp || o.hp.length !== ROWS * COLS) return false;
@@ -274,6 +329,7 @@
       S.score = o.score | 0;
       if (typeof o.best === 'number' && o.best > S.best) S.best = o.best;
       if (typeof o.bestAttack === 'number' && o.bestAttack > S.bestAttack) S.bestAttack = o.bestAttack;
+      if (typeof o.bestDaily === 'number' && o.bestDaily > S.bestDaily) S.bestDaily = o.bestDaily;
       S.combo = o.combo | 0;
       S.bestCombo = Math.max(S.combo, o.bestCombo | 0);
       S.rows = Math.max(0, o.rows | 0);
@@ -291,11 +347,11 @@
       S.nextSpark = typeof o.nextSpark === 'number'
         ? Math.max(SPARK_EVERY, o.nextSpark | 0)
         : (Math.floor(S.score / SPARK_EVERY) + 1) * SPARK_EVERY;
-      S.mode = o.mode === 'attack' ? 'attack' : 'classic';
+      S.mode = o.mode === 'daily' ? 'daily' : (o.mode === 'attack' ? 'attack' : 'classic');
       S.time = typeof o.time === 'number' ? Math.max(0, o.time | 0) : MODES[S.mode].time;
-      // una vecchia partita ATTACCO puo' avere blocchi a due colpi salvati:
-      // in ATTACCO non ci sono, quindi tornano blocchi normali
-      if (S.mode === 'attack') {
+      // una vecchia partita a tempo puo' avere blocchi a due colpi salvati:
+      // li' non ci sono, quindi tornano blocchi normali
+      if (timedMode()) {
         for (var q = 0; q < S.hp.length; q++) if (S.hp[q] === 2) S.hp[q] = 1;
       }
       S.over = false;
@@ -483,6 +539,15 @@
     noise({ dur: 0.5, vol: vol * 2.1, cut: 4200, cut2: 160, when: when || 0, wet: 0.3 });
   }
 
+  // vibrazione: solo dentro l'APK (la pagina gira da file://). Sul sito e su
+  // iOS non si chiama mai; con i suoni spenti non vibra nemmeno
+  function buzz(p) {
+    if (!S.sound) return;
+    if (location.protocol !== 'file:') return;
+    if (!navigator.vibrate) return;
+    try { navigator.vibrate(p); } catch (e) { /* ignora */ }
+  }
+
   // righe chiuse: botto + accordo che cresce con le righe e con la catena.
   // Una riga sola resta sobria (botto + due note), da due in su si apre.
   function sfxClear(n, chain) {
@@ -508,6 +573,7 @@
         });
       }
     }
+    buzz(n >= 2 || chain > 0 ? 30 : 12);
   }
 
   // bonus conquistato: fanfara con accordo, campanelle e coda riverberata
@@ -522,6 +588,7 @@
       voice({ f: 2093 * jitter(60) * Math.pow(1.12, s), dur: 0.6, type: 'sine', vol: 0.018, when: 0.36 + s * 0.05, wet: 0.7 });
     }
     noise({ dur: 0.7, vol: 0.04, filter: 'highpass', cut: 2600, when: 0.34, wet: 0.5 });
+    buzz([10, 35, 10]);
   }
 
   // il blocco scintilla entra in tavola: campanella che luccica
@@ -561,6 +628,7 @@
       voice({ f: 180, f2: 900, dur: 0.5, type: 'sawtooth', vol: 0.04, cut: 1200, cut2: 5000, wet: 0.2 });
       boom(0.1, 0.35);
     }
+    buzz(18);
   }
 
   // fine partita: discesa lunga e cupa
@@ -571,6 +639,7 @@
     }
     voice({ f: 70, f2: 32, dur: 1.2, type: 'sine', vol: 0.13, when: 0.1, wet: 0.3 });
     noise({ dur: 0.9, vol: 0.05, cut: 800, cut2: 120, when: 0.2, wet: 0.4 });
+    buzz(55);
   }
 
   // livello raggiunto: tre note che salgono
@@ -648,7 +717,7 @@
 
   function updateScore() { scoreEl.textContent = String(S.score); }
   function updateBest() {
-    bestEl.textContent = String(S.mode === 'attack' ? S.bestAttack : S.best);
+    bestEl.textContent = String(S[recKey()]);
   }
 
   function renderLevel() { levelEl.textContent = 'LV ' + S.level; }
@@ -659,12 +728,12 @@
 
   // l'orologio sta fermo nel menu, a partita finita e quando l'app e' in fondo
   function clockPaused() {
-    return S.mode !== 'attack' || S.over || !S.hasGame ||
+    return !timedMode() || S.over || !S.hasGame ||
       !overlay.classList.contains('hidden') || document.hidden;
   }
 
   function renderTimer() {
-    if (S.mode !== 'attack' || S.over || !S.hasGame) {
+    if (!timedMode() || S.over || !S.hasGame) {
       if (!timerEl.hidden) {
         timerEl.hidden = true;
         // l'orologio sta nell'HUD: quando sparisce la tavola puo' tornare
@@ -705,7 +774,7 @@
   }
 
   function addTime(rows) {
-    if (S.mode !== 'attack' || S.over || !S.hasGame) return 0;
+    if (!timedMode() || S.over || !S.hasGame) return 0;
     var secs = TIME_BONUS[Math.min(rows, 5)];
     if (!secs) return 0;
     var room = TIME_MAX * 1000 - S.time;
@@ -1280,7 +1349,7 @@
   function addScore(n) {
     if (!n) return;
     S.score += n;
-    var rec = S.mode === 'attack' ? 'bestAttack' : 'best';
+    var rec = recKey();
     if (S.score > S[rec]) {
       // il record si aggiorna subito, quindi va ricordato com'era PRIMA:
       // serve al badge "nuovo record" e alla distanza a fine partita
@@ -1486,7 +1555,7 @@
     var hpChance = hardProb == null ? g.hard : hardProb;
     // in ATTACCO non esistono blocchi a due colpi (niente ghiaccio): si gioca
     // solo contro l'orologio, ogni blocco cade con un colpo solo
-    if (S.mode === 'attack') hpChance = 0;
+    if (timedMode()) hpChance = 0;
     var parts = [];
     // se la riga ha gia' un buco largo uno, il pezzo da 1 e' gia' in arrivo
     var usedSingle = false;
@@ -1852,7 +1921,13 @@
   function grantBonus(silent) {
     if (S.over) return '';
     var k = PW_KEYS[(Math.random() * PW_KEYS.length) | 0];
-    S.powers[k]++;
+    // al massimo 9 per tipo: se uno e' pieno si passa all'altro
+    if (S.powers[k] >= MAX_POWER) {
+      var other = k === 'hammer' ? 'rocket' : 'hammer';
+      if (S.powers[other] < MAX_POWER) k = other;
+    }
+    S.powers[k] = clampPower(S.powers[k] + 1);
+    saveStore();
     renderPowers();
     sfxBonus();
     celebrateBonus(k);
@@ -1915,7 +1990,8 @@
 
     if (!any) { sfxBad(); showToast('Qui non c \u00e8 niente'); return; }
 
-    S.powers[kind]--;
+    S.powers[kind] = clampPower(S.powers[kind] - 1);
+    saveStore();
     S.armed = null;
     S.busy = true;
     document.body.classList.remove('targeting');
@@ -1993,19 +2069,31 @@
     renderPowers();
     renderTimer();
     sfxOver();
-    var timed = reason === 'time' && S.mode === 'attack';
-    // record separati: classica e attacco non si rubano il primato. Il
-    // primato PRIMA di questa partita serve al badge e alla distanza
+    var timed = reason === 'time' && timedMode();
+    var wasDaily = S.mode === 'daily';
+    // record separati: classica, attacco e sfida non si rubano il primato.
+    // Il primato PRIMA di questa partita serve al badge e alla distanza
     var isRecord = S.beatRecord && S.score > 0;
     var prevBest = S.prevRecord;
-    if (S.mode === 'attack') {
-      if (S.score > S.bestAttack) { S.bestAttack = S.score; saveStore(); }
-    } else if (S.score > S.best) { S.best = S.score; saveStore(); }
+    var rkey = recKey();
+    if (S.score > S[rkey]) { S[rkey] = S.score; saveStore(); }
+    // sfida del giorno: obiettivo raggiunto -> un bonus in piu' nel portachiavi
+    var dcfg = wasDaily ? dailyCfg() : null;
+    var dailyWon = false;
+    if (wasDaily) {
+      dailyWon = S.score >= dcfg.target;
+      if (dailyWon && !S.daily.won) {
+        S.powers[dcfg.reward] = clampPower(S.powers[dcfg.reward] + 1);
+        renderPowers();
+      }
+      S.daily.won = S.daily.won || dailyWon;
+      S.daily.played = true;
+      saveStore();
+    }
     // la partita e' finita: niente piu' salvataggio da riprendere
     S.hasGame = false;
     clearGame();
-    updateBest();
-    var recNow = S.mode === 'attack' ? S.bestAttack : S.best;
+    var recNow = S[rkey];
     showSheet(
       '<div class="menu-hero small">' + tilesRow() +
         '<h2 class="logo over">' + (timed ? 'TEMPO<span>SCADUTO</span>' : 'GAME<span>OVER</span>') + '</h2>' +
@@ -2015,19 +2103,36 @@
         ? '<div class="record-badge">&#9733; NUOVO RECORD</div>'
         : (recNow > 0 ? '<div class="record-gap">record ' + recNow +
             ' &middot; mancano ' + Math.max(0, recNow - S.score) + '</div>' : '')) +
+      (wasDaily
+        ? '<div class="daily-res ' + (dailyWon ? 'win' : '') + '">' +
+            (dailyWon
+              ? 'SFIDA VINTA &middot; +1 ' + PW_LABEL[dcfg.reward] + ' nel portachiavi'
+              : 'OBIETTIVO ' + dcfg.target + ' &middot; mancano ' +
+                Math.max(0, dcfg.target - S.score)) +
+          '</div>'
+        : '') +
       '<div class="stats six">' +
         stat('RIGHE', S.rows) +
         stat('COMBO', 'x' + S.bestCombo) +
-        (S.mode === 'attack' ? stat('TEMPO', '+' + fmtTime(S.timeGained)) : '') +
+        (timed ? stat('TEMPO', '+' + fmtTime(S.timeGained)) : '') +
         stat('LIVELLO', S.level) +
         stat('TURNI', S.turn) +
         (isRecord ? stat('PRECEDENTE', prevBest) : stat('RECORD', recNow)) +
       '</div>' +
-      '<button class="btn primary big" data-act="new"><span class="btn-ico">&#9654;</span>' +
+      '<button class="btn primary big" data-act="new">' +
+      '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
       '<span class="btn-txt">NUOVA PARTITA<small>punteggio azzerato</small></span></button>' +
       '<button class="btn" data-act="menu">MENU</button>',
       'gameover'
     );
+    // finita la sfida si torna alla modalita' normale: il menu non deve
+    // proporre di nuovo la sfida (e' gia' stata giocata oggi)
+    if (wasDaily) {
+      S.mode = 'attack';
+      S.time = 0;
+      renderTimer();
+      updateBest();
+    }
   }
 
   function clearFx() {
@@ -2066,7 +2171,7 @@
     S.busy = false;
     S.turn = 0;
     S.level = 1;
-    S.powers = { hammer: 0, rocket: 0 };
+    // il portachiavi non si azzera: i bonus vinti restano per le partite dopo
     S.armed = null;
     S.hasGame = true;
     S.time = MODES[S.mode].time || 0;
@@ -2697,7 +2802,7 @@
         '<div class="tag">RIGHE CHE SALGONO</div>' +
       '</div>' +
       '<div class="stats">' +
-        stat('RECORD', S.mode === 'attack' ? S.bestAttack : S.best) +
+        stat('RECORD', S[recKey()]) +
         stat('LIVELLO', live ? S.level : 1) +
         stat('TURNI', live ? S.turn : 0) +
       '</div>';
@@ -2710,6 +2815,17 @@
         '<span class="mode-x">CAMBIA</span>' +
       '</button>';
 
+    // sfida del giorno: riga a se', con obiettivo, premio e stato di oggi
+    var d = dailyCfg();
+    var dState = !S.daily.played ? 'GIOCA' : (S.daily.won ? 'VINTA' : 'FALLITA');
+    var dailyRow =
+      '<button class="daily-row' + (S.daily.played ? ' done' : '') + '" data-act="daily" type="button">' +
+        '<svg class="pi daily-ico" aria-hidden="true"><use href="#i-cal"/></svg>' +
+        '<span class="daily-txt"><b>SFIDA DEL GIORNO</b>' +
+          '<small>' + d.target + ' punti &middot; +1 ' + PW_LABEL[d.reward] + '</small></span>' +
+        '<span class="daily-st">' + dState + '</span>' +
+      '</button>';
+
     var body = live
       ? '<button class="btn primary big" data-act="resume">' +
           '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
@@ -2717,13 +2833,14 @@
         '</button>' +
         '<div class="menu-row">' +
           '<button class="btn half" data-act="new">NUOVA<br>PARTITA</button>' +
-          '<button class="btn half" data-act="mode">MODALIT&Agrave;<small>' + MODES[S.mode].label + '</small></button>' +
+          (S.mode === 'daily' ? '' :
+            '<button class="btn half" data-act="mode">MODALIT&Agrave;<small>' + MODES[S.mode].label + '</small></button>') +
         '</div>'
       : '<button class="btn primary big" data-act="new">' +
           '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
           '<span class="btn-txt">GIOCA<small>nuova partita</small></span>' +
         '</button>' +
-        modeRow;
+        modeRow + dailyRow;
 
     showSheet(head +
       '<div class="menu-actions">' + body +
@@ -2792,7 +2909,8 @@
       '<li>Ogni <b>1000 punti</b> arriva un <b>BLOCCO SCINTILLA</b>: uno solo, dorato e luccicante. Quando la sua riga si chiude <b>esplode</b> e spazza via i blocchi intorno (3x3).</li>' +
       '<li>Il <b>LIVELLO</b> sale con il <b>punteggio</b> (prima soglia 1200, poi sempre pi\u00f9 in l\u00e0) e non si ferma: fino al <b>sesto livello</b> le righe arrivano pi\u00f9 strette e pi\u00f9 dure, oltre la difficolt\u00e0 resta ferma ma il livello continua a salire.</li>' +
       '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>: <b>MARTELLO</b> (toglie un pezzo) o <b>RAZZO</b> (toglie tutta la riga). La <b>BOMBA</b> non c\u2019\u00e8 pi\u00f9: al suo posto arriva il blocco scintilla.</li>' +
-      '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio. I record sono separati.</li>' +
+      '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio; la <b>SFIDA DEL GIORNO</b> segue le regole di ATTACCO ma ha un tentativo al giorno. I record sono separati.</li>' +
+      '<li><b>SFIDA DEL GIORNO</b>: un tentativo al giorno, stesso regolamento di ATTACCO. Raggiungi l&rsquo;obiettivo di punti e vinci <b>+1 MARTELLO o RAZZO</b>: resta nel portachiavi e lo ritrovi nelle partite successive (fino a 9 per tipo).</li>' +
       '<li><b>TEMPO IN ATTACCO</b>: ogni riga chiusa restituisce secondi. <b>Una riga +2s</b>, <b>doppia +5s</b>, <b>tripla +8s</b>, <b>quadrupla +11s</b>, <b>cinque o pi\u00f9 +14s</b> (si ferma a 9:59). Le chiusure a catena danno il bonus a ogni giro.</li>' +
       '<li>Pi\u00f9 righe insieme o a catena = <b>combo</b> fino a x4.</li>' +
       '<li>Se la pila <b>tocca il soffitto</b> la partita finisce, a meno che in tavola ci sia un <b>BLOCCO SCINTILLA</b>: si accende e brucia le <b>due righe in alto e le due in basso</b>, la pila scende di quattro righe e si continua.</li>' +
@@ -2801,8 +2919,31 @@
     );
   }
 
+  // sfida del giorno: si consuma il tentativo appena parte, cosi' non si
+  // puo' rigiocare finche' non esce il risultato che piace
+  function startDaily() {
+    var d = dailyCfg();
+    if (S.daily.played) {
+      showToast(S.daily.won
+        ? 'SFIDA DI OGGI GIA VINTA \u00b7 torna domani'
+        : 'SFIDA DI OGGI GIA GIOCATA \u00b7 torna domani');
+      return;
+    }
+    S.daily.played = true;
+    S.mode = 'daily';
+    S.time = MODES.daily.time;
+    saveStore();
+    newGame();
+    showToast('SFIDA DEL GIORNO \u00b7 obiettivo ' + d.target + ' punti');
+  }
+
   function handleAct(act) {
     if (act === 'resume') { hideSheet(); ensurePlayable(); return; }
+    if (act === 'daily') {
+      if (S.hasGame && !S.over) { showToast('Prima finisci la partita in corso'); return; }
+      startDaily();
+      return;
+    }
     if (act === 'play') { newGame(); return; }
     if (act === 'new') {
       if (S.hasGame && !S.over) { showNewConfirm(); return; }
@@ -2912,6 +3053,10 @@
       flushSpark: flushSpark,
       nextLevelAt: nextLevelAt,
       grantBonus: grantBonus,
+      gameOver: gameOver,
+      dailyCfg: dailyCfg,
+      startDaily: startDaily,
+      recKey: recKey,
       arm: arm,
       usePower: usePower,
       fx: fx,
