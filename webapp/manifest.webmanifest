@@ -1,0 +1,20 @@
+{
+  "name": "Pixel Rows",
+  "short_name": "Pixel Rows",
+  "description": "Righe di blocchi che salgono dal basso: scoppia le righe piene prima che la pila tocchi il soffitto.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f3ea",
+  "theme_color": "#f7f3ea",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
