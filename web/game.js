@@ -547,6 +547,8 @@
   // affidabile e richiede un gesto utente. Se il ponte manca si prova
   // comunque navigator.vibrate, ma solo da file://. Sul sito non vibra mai
   // e NON dipende dall'interruttore SUONI: chi gioca in silenzio la vuole.
+  // Non e' il feedback di sistema "vibrazione al tocco": quella impostazione
+  // puo' restare spenta, qui si chiama direttamente il vibratore.
   function buzz(ms) {
     ms = Math.max(1, (ms | 0) || 12);
     var bridge = window.AndroidVibe;
@@ -584,7 +586,15 @@
         });
       }
     }
-    buzz(n >= 2 || chain > 0 ? 30 : 12);
+  }
+
+  // vibrazione delle righe esplose: UNA riga 45 ms, due o piu' (anche in
+  // sequenza) 75 ms. Chiamata solo da resolveRows, mai al tocco e mai per
+  // bonus o power-up: cosi' il telefono vibra unicamente quando salta una riga.
+  function vibeClear(n, chain) {
+    n = Math.max(1, n || 1);
+    chain = chain || 0;
+    buzz(n >= 2 || chain > 0 ? 75 : 45);
   }
 
   // bonus conquistato: fanfara con accordo, campanelle e coda riverberata
@@ -599,7 +609,6 @@
       voice({ f: 2093 * jitter(60) * Math.pow(1.12, s), dur: 0.6, type: 'sine', vol: 0.018, when: 0.36 + s * 0.05, wet: 0.7 });
     }
     noise({ dur: 0.7, vol: 0.04, filter: 'highpass', cut: 2600, when: 0.34, wet: 0.5 });
-    buzz(45);
   }
 
   // il blocco scintilla entra in tavola: campanella che luccica
@@ -639,7 +648,6 @@
       voice({ f: 180, f2: 900, dur: 0.5, type: 'sawtooth', vol: 0.04, cut: 1200, cut2: 5000, wet: 0.2 });
       boom(0.1, 0.35);
     }
-    buzz(18);
   }
 
   // fine partita: discesa lunga e cupa
@@ -650,7 +658,6 @@
     }
     voice({ f: 70, f2: 32, dur: 1.2, type: 'sine', vol: 0.13, when: 0.1, wet: 0.3 });
     noise({ dur: 0.9, vol: 0.05, cut: 800, cut2: 120, when: 0.2, wet: 0.4 });
-    buzz(55);
   }
 
   // livello raggiunto: tre note che salgono
@@ -1297,6 +1304,7 @@
     // in ATTACCO la riga chiusa restituisce anche tempo
     addTime(n);
     sfxClear(n, chain);
+    vibeClear(n, chain);
     if (cracked) sfxBad();
     if (n + chain >= 2) shake(n + chain);
 
@@ -3149,6 +3157,7 @@
       detonateSpark: detonateSpark,
       tapSpark: tapSpark,
       buzz: buzz,
+      vibeClear: vibeClear,
       dailyCfg: dailyCfg,
       startDaily: startDaily,
       recKey: recKey,

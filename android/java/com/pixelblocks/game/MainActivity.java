@@ -70,7 +70,9 @@ public class MainActivity extends Activity {
                         Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
                         if (v == null || !v.hasVibrator()) return;
                         if (Build.VERSION.SDK_INT >= 26) {
-                            v.vibrate(VibrationEffect.createOneShot(d, VibrationEffect.DEFAULT_AMPLITUDE));
+                            // ampiezza piena: si sente anche con la vibrazione
+                            // "al tocco" delle impostazioni spenta
+                            v.vibrate(VibrationEffect.createOneShot(d, 255));
                         } else {
                             v.vibrate(d);
                         }
