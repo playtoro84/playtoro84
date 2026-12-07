@@ -1,4 +1,4 @@
-<!-- Pixel Rows 1.46 - versione HTML autonoma (CSS e JS dentro il file).
+<!-- Pixel Rows 1.47 - versione HTML autonoma (CSS e JS dentro il file).
      Stesso gioco dell'APK: apri questo file in Safari su iPhone/iPad
      oppure condividilo per mail/AirDrop. Nessuna connessione richiesta. -->
 <!DOCTYPE html>
@@ -7,7 +7,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#f7f3ea" />
-<meta name="app-version" content="1.46" />
+<meta name="app-version" content="1.47" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Pixel Rows</title>
@@ -1043,6 +1043,23 @@ body {
   color: #8a5a1e;
 }
 
+/* quanta strada manca al record: riga piccola sotto il punteggio */
+.goal-tag {
+  margin-top: 2px;
+  font-size: 9px;
+  letter-spacing: 1.1px;
+  white-space: nowrap;
+  color: #a08256;
+  text-shadow: 1px 1px 0 #fffdf6;
+}
+
+.goal-tag[hidden] { display: none; }
+
+.goal-tag.beat {
+  color: #2f8a48;
+  animation: badgeIn 0.55s ease-out;
+}
+
 /* la schermata finale ha sei caselle: tre per riga, l'ultima riga centrata */
 .stats.six {
   flex-wrap: wrap;
@@ -1050,7 +1067,8 @@ body {
 }
 
 .stats.six .stat {
-  flex: 1 1 calc(33.333% - 6px);
+  /* larghezza fissa a un terzo: l'ultima casella non si allarga da sola */
+  flex: 0 1 calc(33.333% - 6px);
   min-width: 84px;
 }
 
@@ -1643,6 +1661,30 @@ body.targeting .cell {
   box-shadow: inset 0 0 0 2px rgba(90, 170, 100, 0.5);
 }
 
+/* ---------- elenchi nel foglio: missioni, storico partite ---------- */
+.hist {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 6px 0 10px;
+}
+
+.hist-k {
+  margin-bottom: 1px;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: #a08256;
+  text-align: left;
+}
+
+.hist .daily-row {
+  min-height: 38px;
+  padding: 5px 9px;
+  cursor: default;
+}
+
+.hist .daily-txt b { font-size: 10px; }
+
 /* ---------- riga MODALITA del menu: opzione, non seconda CTA ---------- */
 .mode-row {
   display: flex;
@@ -1758,6 +1800,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       <div class="hud-score-wrap">
         <span class="hud-score-k">PUNTI</span>
         <div id="score" class="hud-score">0</div>
+        <div id="goalTag" class="goal-tag" hidden></div>
         <div id="comboTag" class="combo-tag">COMBO</div>
       </div>
       <button id="btnMenu" class="icon-btn" type="button" aria-label="Menu">
@@ -1912,6 +1955,59 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   }
   function clampPower(n) { return Math.max(0, Math.min(MAX_POWER, n | 0)); }
 
+  /* tre MISSIONI al giorno: scelte con la data (mai le stesse tre per caso),
+     restano uguali fino a mezzanotte e ognuna regala un bonus appena e' fatta.
+     Si azzerano col giorno nuovo insieme alla sfida. */
+  var MISSION_POOL = [
+    { key: 'rows', txt: 'CHIUDI {n} RIGHE', goal: function (k) { return 8 + (k % 4) * 2; } },
+    { key: 'combo', txt: 'FAI COMBO x{n}', goal: function (k) { return 3 + (k % 2); } },
+    { key: 'points', txt: 'FAI {n} PUNTI IN UNA PARTITA', goal: function (k) { return 2000 + (k % 3) * 500; } },
+    { key: 'spark', txt: 'ESPLODI {n} BLOCCHI SCINTILLA', goal: function (k) { return 2 + (k % 2); } },
+    { key: 'multi', txt: 'CHIUDI {n} RIGHE INSIEME', goal: function (k) { return 2 + (k % 2); } }
+  ];
+
+  function missionsCfg() {
+    var k = dayIndex(), out = [];
+    for (var i = 0; i < 3; i++) {
+      var m = MISSION_POOL[(k + i * 2) % MISSION_POOL.length];
+      var g = m.goal(k);
+      out.push({
+        key: m.key,
+        goal: g,
+        label: m.txt.replace('{n}', g),
+        reward: (k + i) % 2 ? 'rocket' : 'hammer'
+      });
+    }
+    return out;
+  }
+
+  // giorno nuovo: le missioni ripartono da zero
+  function missionsToday() {
+    if (S.missions.date !== dateKey()) {
+      S.missions = { date: dateKey(), done: [false, false, false], got: [0, 0, 0] };
+      saveStore();
+    }
+  }
+
+  // un traguardo raggiunto: il bonus entra subito nel portachiavi
+  function missionHit(key, value, asMax) {
+    missionsToday();
+    var cfg = missionsCfg();
+    for (var i = 0; i < 3; i++) {
+      if (cfg[i].key !== key || S.missions.done[i]) continue;
+      var got = asMax ? Math.max(S.missions.got[i], value) : S.missions.got[i] + value;
+      S.missions.got[i] = Math.min(cfg[i].goal, got);
+      if (S.missions.got[i] >= cfg[i].goal) {
+        S.missions.done[i] = true;
+        var lbl = awardBonus(cfg[i].reward);
+        saveStore();
+        showToast('MISSIONE: ' + (lbl ? '+1 ' + lbl : 'fatta, portachiavi pieno'));
+      } else {
+        saveStore();
+      }
+    }
+  }
+
   function $(id) { return document.getElementById(id); }
 
   var boardEl = $('board');
@@ -1921,6 +2017,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   var levelEl = $('levelTag');
   var timerEl = $('timerTag');
   var comboEl = $('comboTag');
+  var goalEl = $('goalTag');
   var overlay = $('overlay');
   var sheet = $('sheet');
   var toastEl = $('toast');
@@ -2018,6 +2115,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     prevRecord: 0,              // il record com'era prima di essere superato
     powers: { hammer: 0, rocket: 0 }, // portachiavi: dura anche tra partite
     daily: { date: '', played: false, won: false },
+    missions: { date: '', done: [false, false, false], got: [0, 0, 0] },
+    hist: [],                  // ultime 10 partite concluse
+    tot: { games: 0, rows: 0, score: 0, sparks: 0, combo: 0 }, // totali di sempre
+    sparksDone: 0,             // blocchi scintilla fatti esplodere in questa partita
     sparkTip: false,           // suggerimento "doppio tocco" gia' mostrato
     armed: null,
     sound: true,
@@ -2051,7 +2152,31 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       if (o && o.daily) {
         S.daily = { date: String(o.daily.date || ''), played: !!o.daily.played, won: !!o.daily.won };
       }
-      // giorno nuovo: la sfida torna disponibile
+      if (o && o.missions && o.missions.date) {
+        var mg = Array.isArray(o.missions.got) ? o.missions.got : [];
+        var md = Array.isArray(o.missions.done) ? o.missions.done : [];
+        S.missions = {
+          date: String(o.missions.date || ''),
+          done: [!!md[0], !!md[1], !!md[2]],
+          got: [Math.max(0, mg[0] | 0), Math.max(0, mg[1] | 0), Math.max(0, mg[2] | 0)]
+        };
+      }
+      if (o && Array.isArray(o.hist)) {
+        S.hist = o.hist.filter(function (e) {
+          return e && MODES[e.m] && typeof e.s === 'number';
+        }).slice(0, 10);
+      }
+      if (o && o.tot) {
+        S.tot = {
+          games: Math.max(0, o.tot.games | 0),
+          rows: Math.max(0, o.tot.rows | 0),
+          score: Math.max(0, o.tot.score | 0),
+          sparks: Math.max(0, o.tot.sparks | 0),
+          combo: Math.max(0, o.tot.combo | 0)
+        };
+      }
+      // giorno nuovo: missioni e sfida ripartono
+      missionsToday();
       if (S.daily.date !== dateKey()) {
         S.daily = { date: dateKey(), played: false, won: false };
         saveStore();
@@ -2069,7 +2194,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         sparkTip: S.sparkTip,
         mode: S.mode === 'daily' ? 'attack' : S.mode,
         bank: { hammer: S.powers.hammer, rocket: S.powers.rocket },
-        daily: S.daily
+        daily: S.daily,
+        missions: S.missions,
+        hist: S.hist,
+        tot: S.tot
       }));
     } catch (e) { /* ignora */ }
   }
@@ -2080,7 +2208,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     if (!S.hasGame || S.over) return;
     try {
       localStorage.setItem(GAME_KEY, JSON.stringify({
-        v: 4,
+        v: 5,
         cellColor: Array.prototype.slice.call(S.cellColor),
         cellId: Array.prototype.slice.call(S.cellId),
         hp: Array.prototype.slice.call(S.hp),
@@ -2094,6 +2222,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         combo: S.combo,
         bestCombo: S.bestCombo,
         rows: S.rows,
+        sparksDone: S.sparksDone,
         timeGained: S.timeGained,
         beatRecord: S.beatRecord,
         prevRecord: S.prevRecord,
@@ -2116,7 +2245,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       var raw = localStorage.getItem(GAME_KEY);
       if (!raw) return false;
       var o = JSON.parse(raw);
-      if (!o || !(o.v >= 1 && o.v <= 4)) return false;
+      if (!o || !(o.v >= 1 && o.v <= 5)) return false;
       if (!o.cellColor || o.cellColor.length !== ROWS * COLS) return false;
       if (!o.cellId || o.cellId.length !== ROWS * COLS) return false;
       if (!o.hp || o.hp.length !== ROWS * COLS) return false;
@@ -2134,6 +2263,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       S.combo = o.combo | 0;
       S.bestCombo = Math.max(S.combo, o.bestCombo | 0);
       S.rows = Math.max(0, o.rows | 0);
+      S.sparksDone = Math.max(0, o.sparksDone | 0);
       S.timeGained = Math.max(0, o.timeGained | 0);
       S.beatRecord = !!o.beatRecord;
       S.prevRecord = Math.max(0, o.prevRecord | 0);
@@ -2532,7 +2662,31 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     }
   }
 
-  function updateScore() { scoreEl.textContent = String(S.score); }
+  function updateScore() {
+    scoreEl.textContent = String(S.score);
+    renderGoal();
+  }
+
+  // quanto manca al record: una riga sola sotto il punteggio, e quando lo si
+  // supera resta li' a dirlo invece di sparire
+  function renderGoal() {
+    if (!goalEl) return;
+    var rec = S[recKey()];
+    var live = S.hasGame && !S.over;
+    if (live && S.beatRecord) {
+      if (goalEl.hidden) { goalEl.hidden = false; fitLayout(); }
+      goalEl.textContent = 'RECORD BATTUTO';
+      goalEl.classList.add('beat');
+      return;
+    }
+    goalEl.classList.remove('beat');
+    if (!live || rec <= 0 || S.score >= rec) {
+      if (!goalEl.hidden) { goalEl.hidden = true; fitLayout(); }
+      return;
+    }
+    if (goalEl.hidden) { goalEl.hidden = false; fitLayout(); }
+    goalEl.textContent = 'mancano ' + (rec - S.score) + ' al record';
+  }
   function updateBest() {
     bestEl.textContent = String(S[recKey()]);
   }
@@ -2680,6 +2834,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
 
   function updateCombo() {
     if (S.combo > S.bestCombo) S.bestCombo = S.combo;
+    if (S.combo > 1) missionHit('combo', S.combo, true);
     if (S.combo > 1) {
       comboEl.textContent = 'COMBO x' + S.combo;
       comboEl.classList.add('on');
@@ -3099,6 +3254,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
 
     addScore(gain);
     S.rows += clean;
+    missionHit('rows', clean, false);
+    missionHit('multi', n, true);
     popScore('+' + gain, n + chain);
     // in ATTACCO la riga chiusa restituisce anche tempo
     addTime(n);
@@ -3171,7 +3328,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     if (S.score > S[rec]) {
       // il record si aggiorna subito, quindi va ricordato com'era PRIMA:
       // serve al badge "nuovo record" e alla distanza a fine partita
-      if (!S.beatRecord) { S.beatRecord = true; S.prevRecord = S[rec]; }
+      if (!S.beatRecord) {
+        S.beatRecord = true;
+        S.prevRecord = S[rec];
+        // il traguardo del record si festeggia in grande, una volta sola
+        fx.banner('RECORD', 'BATTUTO', '#f2c94c');
+      }
       S[rec] = S.score;
       saveStore();
       updateBest();
@@ -3185,6 +3347,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     // il livello sale a soglie di punti, non a turni
     var lv = levelFor(S.score);
     if (lv > S.level) levelUp(lv);
+    // le missioni del giorno crescono con la partita migliore di oggi
+    missionHit('points', S.score, true);
   }
 
   // mette in tavola un blocco scintilla appoggiato a qualcosa (mai a mezz'aria).
@@ -3300,6 +3464,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     reindex();
     paint();
     if (n) addScore(40 + n * 10);
+    S.sparksDone += list.length;
+    missionHit('spark', list.length, false);
     popScore(many > 1 ? 'MEGA BOMBA' : 'BOMBA', many > 1 ? 4 : 3);
     await sleep(Math.round(T.burst * 0.6));
   }
@@ -3812,6 +3978,21 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     return PW_LABEL[k];
   }
 
+  // bonus scelto (missioni del giorno): stessa resa di grantBonus ma con il
+  // tipo deciso prima
+  function awardBonus(k) {
+    if (S.powers[k] >= MAX_POWER) {
+      var other = k === 'hammer' ? 'rocket' : 'hammer';
+      if (S.powers[other] >= MAX_POWER) return '';
+      k = other;
+    }
+    S.powers[k] = clampPower(S.powers[k] + 1);
+    renderPowers();
+    sfxBonus();
+    celebrateBonus(k);
+    return PW_LABEL[k];
+  }
+
   // bonus appena vinto: alone dorato sul tasto e scintille
   var lastCelebrate = 0;
   function celebrateBonus(k) {
@@ -3970,6 +4151,19 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     // la partita e' finita: niente piu' salvataggio da riprendere
     S.hasGame = false;
     clearGame();
+    renderGoal();
+    // storico: restano le ultime 10 partite, con i numeri che contano
+    S.hist.unshift({
+      m: S.mode, s: S.score, r: S.rows, k: S.sparksDone,
+      c: S.bestCombo, l: S.level, t: Date.now()
+    });
+    if (S.hist.length > 10) S.hist.length = 10;
+    S.tot.games++;
+    S.tot.rows += S.rows;
+    S.tot.score += S.score;
+    S.tot.sparks += S.sparksDone;
+    S.tot.combo = Math.max(S.tot.combo, S.bestCombo);
+    saveStore();
     var recNow = S[rkey];
     showSheet(
       '<div class="menu-hero small">' + tilesRow() +
@@ -3991,11 +4185,14 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       '<div class="stats six">' +
         stat('RIGHE', S.rows) +
         stat('COMBO', 'x' + S.bestCombo) +
+        stat('SCINTILLE', S.sparksDone) +
+        stat('MEDIA', S.turn ? Math.round(S.score / S.turn) : 0) +
         (timed ? stat('TEMPO', '+' + fmtTime(S.timeGained)) : '') +
         stat('LIVELLO', S.level) +
         stat('TURNI', S.turn) +
         (isRecord ? stat('PRECEDENTE', prevBest) : stat('RECORD', recNow)) +
       '</div>' +
+      histBlock('PARTITE PRECEDENTI', 3, 1) +
       '<button class="btn primary big" data-act="new">' +
       '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
       '<span class="btn-txt">NUOVA PARTITA<small>punteggio azzerato</small></span></button>' +
@@ -4040,6 +4237,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     S.combo = 0;
     S.bestCombo = 0;
     S.rows = 0;
+    S.sparksDone = 0;
     S.timeGained = 0;
     S.spark.fill(0);
     S.nextSpark = SPARK_EVERY;
@@ -4691,6 +4889,30 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       '<span class="stat-v' + (cls ? ' ' + cls : '') + '">' + v + '</span></div>';
   }
 
+  // data e ora corte per lo storico: 07/12 19:42
+  function fmtDate(ts) {
+    var d = new Date(ts);
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  // elenco compatto delle partite gia' concluse (serve nella fine partita)
+  function histBlock(title, n, skip) {
+    skip = skip | 0;
+    if (S.hist.length <= skip) return '';
+    var out = '<div class="hist"><div class="hist-k">' + title + '</div>';
+    var end = Math.min(S.hist.length, skip + n);
+    for (var i = skip; i < end; i++) {
+      var e = S.hist[i];
+      out += '<div class="daily-row">' +
+        '<span class="daily-txt"><b>' + MODES[e.m].label + '</b>' +
+          '<small>' + fmtDate(e.t) + '</small></span>' +
+        '<span class="daily-st">' + (e.s | 0) + '</span>' +
+      '</div>';
+    }
+    return out + '</div>';
+  }
+
   // menu principale: logo a blocchi, record e livello e, se c'e' una partita
   // lasciata a meta', CONTINUA in evidenza
   function showMenu() {
@@ -4725,6 +4947,18 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         '<span class="daily-st">' + dState + '</span>' +
       '</button>';
 
+    // missioni del giorno: riga compatta come la sfida, apre l'elenco
+    missionsToday();
+    var mDone = 0;
+    for (var mi = 0; mi < 3; mi++) if (S.missions.done[mi]) mDone++;
+    var missionRow =
+      '<button class="daily-row" data-act="missions" type="button">' +
+        '<svg class="pi daily-ico" aria-hidden="true"><use href="#i-trophy"/></svg>' +
+        '<span class="daily-txt"><b>MISSIONI DEL GIORNO</b>' +
+          '<small>' + mDone + ' di 3 fatte &middot; ogni missione = +1 bonus</small></span>' +
+        '<span class="daily-st">' + mDone + '/3</span>' +
+      '</button>';
+
     var body = live
       ? '<button class="btn primary big" data-act="resume">' +
           '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
@@ -4734,12 +4968,13 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
           '<button class="btn half" data-act="new">NUOVA<br>PARTITA</button>' +
           (S.mode === 'daily' ? '' :
             '<button class="btn half" data-act="mode">MODALIT&Agrave;<small>' + MODES[S.mode].label + '</small></button>') +
-        '</div>'
+        '</div>' +
+        missionRow
       : '<button class="btn primary big" data-act="new">' +
           '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
           '<span class="btn-txt">GIOCA<small>nuova partita</small></span>' +
         '</button>' +
-        modeRow + dailyRow;
+        modeRow + dailyRow + missionRow;
 
     showSheet(head +
       '<div class="menu-actions">' + body +
@@ -4751,10 +4986,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
           '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-vibe"/></svg>VIBRA<small>' + (S.vibe ? 'ON' : 'OFF') + '</small>' +
         '</button>' +
       '</div>' +
-      '<button class="btn ghost big" data-act="help">' +
-        '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-help"/></svg>' +
-        '<span class="btn-txt">COME SI GIOCA</span>' +
-      '</button>' +
+      '<div class="menu-row">' +
+        '<button class="btn half ghost" data-act="stats">STATISTICHE<small>numeri e storico</small></button>' +
+        '<button class="btn half ghost" data-act="help">COME SI GIOCA<small>regole</small></button>' +
+      '</div>' +
       '</div>' +
       '<div class="foot">v' + APP_VER + ' &middot; blocchi scintilla</div>', 'menu');
   }
@@ -4797,6 +5032,62 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     );
   }
 
+  // statistiche di sempre + ultime dieci partite
+  function showStats() {
+    var t = S.tot;
+    var avg = t.games ? Math.round(t.score / t.games) : 0;
+    var rows = '';
+    for (var i = 0; i < S.hist.length; i++) {
+      var e = S.hist[i];
+      rows += '<div class="daily-row">' +
+        '<span class="daily-txt"><b>' + MODES[e.m].label + '</b>' +
+          '<small>' + fmtDate(e.t) + ' &middot; ' + (e.r | 0) + ' righe &middot; x' + (e.c | 0) + '</small></span>' +
+        '<span class="daily-st">' + (e.s | 0) + '</span>' +
+      '</div>';
+    }
+    showSheet(
+      '<h2>STATISTICHE</h2>' +
+      '<div class="stats six">' +
+        stat('PARTITE', t.games) +
+        stat('RIGHE', t.rows) +
+        stat('SCINTILLE', t.sparks) +
+        stat('COMBO MAX', 'x' + t.combo) +
+        stat('MEDIA', avg) +
+        stat('RECORD', S.best) +
+      '</div>' +
+      (rows
+        ? '<div class="hist"><div class="hist-k">ULTIME 10 PARTITE</div>' + rows + '</div>'
+        : '<p class="ask">Nessuna partita registrata: gioca la prima.</p>') +
+      '<button class="btn primary" data-act="menu">TORNA AL MENU</button>',
+      'gameover'
+    );
+  }
+
+  // missioni del giorno: tre traguardi, con premio e avanzamento
+  function showMissions() {
+    missionsToday();
+    var cfg = missionsCfg();
+    var out = '<h2>MISSIONI DEL GIORNO</h2>' +
+      '<p class="ask">Tre traguardi al giorno, uguali fino a mezzanotte.<br>' +
+        'Ognuno porta <b>+1 bonus</b> nel portachiavi.</p><div class="hist">';
+    for (var i = 0; i < 3; i++) {
+      var c = cfg[i];
+      var done = S.missions.done[i];
+      var got = S.missions.got[i];
+      out += '<div class="daily-row' + (done ? ' done' : '') + '">' +
+        '<span class="daily-txt"><b>' + c.label + '</b>' +
+          '<small>+1 ' + PW_LABEL[c.reward] + ' &middot; ' +
+            (done ? 'FATTA' : got + '/' + c.goal) + '</small></span>' +
+        '<span class="daily-st">' + (done ? 'OK' : Math.round(100 * got / c.goal) + '%') + '</span>' +
+      '</div>';
+    }
+    showSheet(out +
+      '</div>' +
+      '<button class="btn primary" data-act="menu">TORNA AL MENU</button>',
+      'gameover'
+    );
+  }
+
   function showHelp() {
     showSheet(
       '<h2>COME SI GIOCA</h2>' +
@@ -4813,6 +5104,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       '<li>Il <b>LIVELLO</b> sale con il <b>punteggio</b> (prima soglia 1200, poi sempre pi\u00f9 in l\u00e0) e non si ferma: fino al <b>sesto livello</b> le righe arrivano pi\u00f9 strette e pi\u00f9 dure, oltre la difficolt\u00e0 resta ferma ma il livello continua a salire.</li>' +
       '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>: <b>MARTELLO</b> (toglie un pezzo) o <b>RAZZO</b> (toglie tutta la riga). La <b>BOMBA</b> non c\u2019\u00e8 pi\u00f9: al suo posto arriva il blocco scintilla.</li>' +
       '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio; la <b>SFIDA DEL GIORNO</b> segue le regole di ATTACCO ma ha un tentativo al giorno. I record sono separati.</li>' +
+      '<li><b>MISSIONI DEL GIORNO</b>: tre traguardi che restano uguali fino a mezzanotte (righe da chiudere, combo, punti in una partita, scintille...). Ognuno mette subito <b>+1 MARTELLO o RAZZO</b> nel portachiavi: si controllano dal menu, nella riga <b>MISSIONI DEL GIORNO</b>.</li>' +
+      '<li>Mentre giochi, sotto il punteggio c&rsquo;&egrave; una riga che dice <b>quanto manca al record</b>; quando lo superi diventa <b>RECORD BATTUTO</b> e parte il banner.</li>' +
       '<li><b>SFIDA DEL GIORNO</b>: un tentativo al giorno, stesso regolamento di ATTACCO. Raggiungi l&rsquo;obiettivo di punti e vinci <b>+1 MARTELLO o RAZZO</b>: resta nel portachiavi e lo ritrovi nelle partite successive (fino a 9 per tipo).</li>' +
       '<li><b>TEMPO IN ATTACCO</b>: ogni riga chiusa restituisce secondi. <b>Una riga +2s</b>, <b>doppia +5s</b>, <b>tripla +8s</b>, <b>quadrupla +11s</b>, <b>cinque o pi\u00f9 +14s</b> (si ferma a 9:59). Le chiusure a catena danno il bonus a ogni giro.</li>' +
       '<li>Pi\u00f9 righe insieme o a catena = <b>combo</b> fino a x4.</li>' +
@@ -4855,6 +5148,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     }
     if (act === 'newYes') { newGame(); return; }
     if (act === 'help') { showHelp(); return; }
+    if (act === 'stats') { showStats(); return; }
+    if (act === 'missions') { showMissions(); return; }
     if (act === 'mode') {
       if (S.hasGame && !S.over) { showModeConfirm(); return; }
       switchMode();
@@ -4971,6 +5266,13 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       vibeClear: vibeClear,
       dailyCfg: dailyCfg,
       startDaily: startDaily,
+      missionsCfg: missionsCfg,
+      missionHit: missionHit,
+      missionsToday: missionsToday,
+      showMissions: showMissions,
+      showStats: showStats,
+      renderGoal: renderGoal,
+      histBlock: histBlock,
       recKey: recKey,
       arm: arm,
       usePower: usePower,
