@@ -384,7 +384,6 @@
     },
     medals: [],                // id delle medaglie sbloccate
     streak: { last: '', days: 0 }, // giorni di fila in cui hai giocato
-    tut: false,                // tutorial iniziale gia' visto
     maxRows: 0,                // righe chiuse insieme, massimo della partita
     sparksDone: 0,             // blocchi scintilla fatti esplodere in questa partita
     sparkTip: false,           // suggerimento "doppio tocco" gia' mostrato
@@ -420,7 +419,6 @@
         }
       }
       if (o && typeof o.music === 'boolean') S.music = o.music;
-      if (o && typeof o.tut === 'boolean') S.tut = o.tut;
       if (o && Array.isArray(o.medals)) {
         S.medals = o.medals.filter(function (m) { return typeof m === 'string'; }).slice(0, 40);
       }
@@ -481,7 +479,6 @@
         vibe: S.vibe,
         sparkTip: S.sparkTip,
         music: S.music,
-        tut: S.tut,
         mode: S.mode === 'daily' ? 'attack' : S.mode,
         bank: bankOut(),
         medals: S.medals,
@@ -959,13 +956,13 @@
   // la melodia e il click segna i quarti
   function musBar(step, t) {
     var lead = MUS_LEAD[step];
-    musTone(SCALE[lead] * 2, 0.13, 'triangle', 0.026, t, 4200);
+    musTone(SCALE[lead] * 2, 0.13, 'triangle', 0.055, t, 4200);
     if (step % 4 === 0) {
       var b = MUS_BASS[(step / 4) | 0] || 0;
-      musTone(SCALE[b] / 2, 0.55, 'sine', 0.055, t, 900);
-      musTone(SCALE[b] * 2, 0.09, 'square', 0.008, t, 1800);
+      musTone(SCALE[b] / 2, 0.55, 'sine', 0.1, t, 900);
+      musTone(SCALE[b] * 2, 0.09, 'square', 0.014, t, 1800);
     }
-    if (step % 8 === 2) musTone(1568, 0.03, 'square', 0.006, t, 6000);
+    if (step % 8 === 2) musTone(1568, 0.03, 'square', 0.012, t, 6000);
   }
 
   function musicTick() {
@@ -989,7 +986,7 @@
       MUS.gain.connect(master || ac.destination);
     }
     MUS.gain.gain.cancelScheduledValues(ac.currentTime);
-    MUS.gain.gain.linearRampToValueAtTime(0.14, ac.currentTime + 1.2);
+    MUS.gain.gain.linearRampToValueAtTime(0.5, ac.currentTime + 1.2);
     if (MUS.timer) return;
     MUS.step = 0;
     MUS.at = ac.currentTime + 0.08;
@@ -3837,41 +3834,6 @@
       'gameover');
   }
 
-  /* tutorial del primo avvio: quattro passi, uno alla volta, al posto del
-     muro di testo. Si vede una volta sola (S.tut) e si puo' saltare. */
-  var TUT_STEPS = [
-    { t: 'TRASCINA UN PEZZO', d: 'Ogni pezzo si sposta <b>solo nella sua riga</b>, in orizzontale. La linea scura segna dove finisce un pezzo e comincia il successivo.' },
-    { t: 'CHIUDI UNA RIGA', d: 'Riempi <b>tutte e otto</b> le caselle di una riga: scoppia, <b>+100</b> e tutto quello che sta sopra scende. Ogni mossa entra una riga nuova dal basso.' },
-    { t: 'BLOCCO SCINTILLA', d: 'Ogni <b>1000 punti</b> arriva un blocco dorato. Quando la sua riga si chiude esplode 3x3; puoi anche farlo saltare con un <b>doppio tocco</b>.' },
-    { t: 'QUATTRO BONUS', d: 'In basso ci sono <b>martello, razzo, mano e pausa righe</b>. Se ne guadagna uno a ogni livello, e ognuno si usa toccandolo.' }
-  ];
-  var tutStep = 0;
-
-  function showTut(step) {
-    tutStep = Math.max(0, Math.min(TUT_STEPS.length - 1, step | 0));
-    var s = TUT_STEPS[tutStep];
-    var dots = '';
-    for (var i = 0; i < TUT_STEPS.length; i++) dots += '<i class="' + (i === tutStep ? 'on' : '') + '"></i>';
-    showSheet(
-      '<h2>TUTORIAL</h2>' +
-      '<div class="tut">' +
-        '<div class="tut-n">PASSO ' + (tutStep + 1) + ' DI ' + TUT_STEPS.length + '</div>' +
-        '<div class="tut-t">' + s.t + '</div>' +
-        '<p class="ask">' + s.d + '</p>' +
-      '</div>' +
-      '<div class="tut-dots">' + dots + '</div>' +
-      '<button class="btn primary" data-act="tutNext">' +
-        (tutStep === TUT_STEPS.length - 1 ? 'HO CAPITO' : 'AVANTI') + '</button>' +
-      '<button class="btn ghost" data-act="tutSkip">SALTA IL TUTORIAL</button>',
-      'gameover');
-  }
-
-  function finishTut() {
-    S.tut = true;
-    saveStore();
-    if (S.hasGame && !S.over) hideSheet(); else showMenu();
-  }
-
   // pausa: un foglio che copre la tavola. L'orologio e' fermo perche' con
   // l'overlay aperto clockPaused() e' vero.
   function showPause() {
@@ -3952,12 +3914,6 @@
     if (act === 'stats') { showStats(); return; }
     if (act === 'medals') { showMedals(); return; }
     if (act === 'streak') { showStreak(); return; }
-    if (act === 'tutNext') {
-      if (tutStep >= TUT_STEPS.length - 1) { finishTut(); return; }
-      showTut(tutStep + 1);
-      return;
-    }
-    if (act === 'tutSkip') { finishTut(); return; }
     if (act === 'music') { musicSet(!S.music); showMenu(); return; }
     if (act === 'resetAsk') { showResetConfirm(); return; }
     if (act === 'resetYes') { resetRecords(); return; }
@@ -4045,7 +4001,6 @@
     renderLevel();
   }
   showMenu();
-  if (!S.tut) showTut(0);
 
   // hook di debug (solo con #test nell'URL, utile per i test automatici)
   if (location.hash === '#test') {
@@ -4102,7 +4057,6 @@
       showMedals: showMedals,
       showStreak: showStreak,
       showPause: showPause,
-      showTut: showTut,
       MEDALS: MEDAL_DEFS,
       checkMedals: checkMedals,
       streakCheck: streakCheck,
@@ -4112,6 +4066,7 @@
       markSpecial: markSpecial,
       musicSet: musicSet,
       musicOn: function () { return !!MUS.timer; },
+      musicGain: function () { return MUS.gain ? MUS.gain.gain.value : 0; },
       showResetConfirm: showResetConfirm,
       resetRecords: resetRecords,
       renderGoal: renderGoal,

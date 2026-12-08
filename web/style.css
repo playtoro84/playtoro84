@@ -1716,7 +1716,7 @@ body.targeting .cell {
   border-left: 1px solid rgba(192, 150, 99, 0.55);
 }
 
-/* ---------- 1.49: pausa, bonus, serie, medaglie, tutorial ---------- */
+/* ---------- 1.49: pausa, bonus, serie, medaglie ---------- */
 
 .hud-btns {
   display: flex;
@@ -1858,24 +1858,3 @@ body.targeting .cell {
   font-size: 10px;
   color: #8a6a3a;
 }
-
-/* ---------- tutorial ---------- */
-.tut { text-align: center; padding: 2px 0; }
-.tut-n { font-size: 9.5px; letter-spacing: 2px; color: #a3814d; }
-.tut-t { font-size: 16px; letter-spacing: 2px; margin: 6px 0 2px; }
-
-.tut-dots {
-  display: flex;
-  gap: 6px;
-  justify-content: center;
-  margin: 2px 0 8px;
-}
-
-.tut-dots i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #d9c6a4;
-}
-
-.tut-dots i.on { background: #c68a2a; }
