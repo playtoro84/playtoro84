@@ -1,4 +1,4 @@
-<!-- Pixel Rows 1.48 - versione HTML autonoma (CSS e JS dentro il file).
+<!-- Pixel Rows 1.49 - versione HTML autonoma (CSS e JS dentro il file).
      Stesso gioco dell'APK: apri questo file in Safari su iPhone/iPad
      oppure condividilo per mail/AirDrop. Nessuna connessione richiesta. -->
 <!DOCTYPE html>
@@ -7,7 +7,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#f7f3ea" />
-<meta name="app-version" content="1.48" />
+<meta name="app-version" content="1.49" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Pixel Rows</title>
@@ -1731,6 +1731,203 @@ body.targeting .cell {
   border-left: 1px solid rgba(192, 150, 99, 0.55);
 }
 
+/* ---------- 1.48: pausa, cinque bonus, serie, medaglie, tutorial ---------- */
+
+.hud-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.hud-btns .icon-btn { width: 38px; height: 38px; }
+.hud-btns .icon-btn .pi { width: 20px; height: 20px; }
+
+.lv-tag.hold {
+  color: #1f7a52;
+  background: rgba(70, 170, 120, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(40, 130, 90, 0.35);
+}
+
+/* cinque bonus in una riga sola: solo icona e quantita', il nome lo dice il
+   messaggio quando li tocchi */
+.powers {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+
+.pw {
+  height: 36px;
+  padding: 0 7px;
+  gap: 5px;
+  border-radius: 18px;
+}
+
+.pw-ico { width: 15px; height: 15px; }
+
+.pw-n {
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  font-size: 9px;
+  line-height: 15px;
+}
+
+/* ---------- blocchi speciali ---------- */
+.cell.jolly .cb {
+  background-color: #b06ad0;
+  background-image:
+    conic-gradient(from 0deg, #e8452f, #f4b41a, #58b947, #2baecb, #3f63d8, #8f4fd1, #e8452f);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.55),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.18),
+    0 0 0 1px rgba(70, 40, 90, 0.3);
+  animation: jollyRoll 3.2s linear infinite;
+}
+
+@keyframes jollyRoll {
+  0% { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+
+.cell.bomb .cb {
+  background-color: #34343c;
+  background-image:
+    radial-gradient(circle at 50% 52%, #ffc46b 0 18%, #ff7a3d 19% 30%, rgba(0, 0, 0, 0) 31%),
+    linear-gradient(180deg, #55555f 0%, #2c2c34 100%);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.2),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(20, 20, 24, 0.5);
+}
+
+.cell.anchor .cb {
+  background-color: #6e6e78;
+  background-image: linear-gradient(180deg, #8d8d97 0%, #5b5b64 100%);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.28),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.3),
+    0 0 0 1px rgba(40, 40, 48, 0.45);
+}
+
+.cell.anchor .cb::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -4px 0 0 -4px;
+  border: 2px solid #f7f5ec;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
+
+.cell.hand-pick .cb {
+  outline: 3px solid #2f93d8;
+  outline-offset: -2px;
+  animation: handPulse 0.85s ease-in-out infinite;
+}
+
+@keyframes handPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.22); }
+}
+
+/* ---------- serie di giorni ---------- */
+.streak-dots {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+
+.streak-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(120, 90, 50, 0.22);
+}
+
+.streak-dots i.on { background: #3f9c5a; }
+
+/* ---------- medaglie ---------- */
+.medals {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 8px 0 4px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.medal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 253, 245, 0.7);
+  box-shadow: inset 0 0 0 1px rgba(150, 110, 65, 0.16);
+}
+
+.medal-ico {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e7d6b6;
+  color: #a3814d;
+  font-size: 13px;
+  font-style: normal;
+}
+
+.medal.got { background: rgba(255, 246, 214, 0.92); }
+
+.medal.got .medal-ico {
+  background: linear-gradient(180deg, #ffe07a, #e9a72a);
+  color: #7a4b0f;
+}
+
+.medal-txt {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.medal-txt b { font-size: 10.5px; letter-spacing: 0.6px; }
+.medal-txt small { font-size: 9.5px; opacity: 0.7; line-height: 1.25; }
+
+.medal-n {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: #8a6a3a;
+}
+
+/* ---------- tutorial ---------- */
+.tut { text-align: center; padding: 2px 0; }
+.tut-n { font-size: 9.5px; letter-spacing: 2px; color: #a3814d; }
+.tut-t { font-size: 16px; letter-spacing: 2px; margin: 6px 0 2px; }
+
+.tut-dots {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin: 2px 0 8px;
+}
+
+.tut-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d9c6a4;
+}
+
+.tut-dots i.on { background: #c68a2a; }
+
 
 /* --- versione HTML: Safari iOS --- */
 @supports (height: 100dvh) {
@@ -1778,6 +1975,21 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     <symbol id="i-help" viewBox="0 0 16 16">
       <path d="M5 2h6v2H5zM4 4h2v2H4zM10 4h2v3h-2zM8 7h3v2H8zM7 9h2v2H7zM7 12h2v2H7z"/>
     </symbol>
+    <symbol id="i-paint" viewBox="0 0 16 16">
+      <path d="M9 1h6v2H9zM9 3h2v2H9zM8 5h3v2H8zM7 7h2v2H7zM5 9h3v2H5zM4 11h2v2H4zM3 13h3v2H3z"/>
+    </symbol>
+    <symbol id="i-hand" viewBox="0 0 16 16">
+      <path d="M6 1h2v7h1V3h2v5h1V4h2v8h-2v3H6v-2H4V9h1V6h1z"/>
+    </symbol>
+    <symbol id="i-hold" viewBox="0 0 16 16">
+      <path d="M3 2h2v8H3zM11 2h2v8h-2zM3 11h10v2H3zM7 12h2v3H7z"/>
+    </symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16">
+      <path d="M4 2h3v12H4zM9 2h3v12H9z"/>
+    </symbol>
+    <symbol id="i-medal" viewBox="0 0 16 16">
+      <path d="M7 1h2v2H7zM5 3h6v2H5zM3 5h10v2H3zM4 7h8v2H4zM5 9h6v2H5zM6 11h4v2H6zM7 13h2v2H7z"/>
+    </symbol>
   </svg>
 
   <div id="app">
@@ -1786,6 +1998,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         <span class="hud-rec"><svg class="pi ico-trophy" aria-hidden="true"><use href="#i-trophy"/></svg><span id="best">0</span></span>
         <i id="levelTag" class="lv-tag">LV 1</i>
         <i id="timerTag" class="lv-tag timer" hidden>2:00</i>
+        <i id="holdTag" class="lv-tag hold" hidden>PAUSA 3</i>
       </div>
       <div class="hud-score-wrap">
         <span class="hud-score-k">PUNTI</span>
@@ -1793,9 +2006,14 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         <div id="goalTag" class="goal-tag" hidden></div>
         <div id="comboTag" class="combo-tag">COMBO</div>
       </div>
-      <button id="btnMenu" class="icon-btn" type="button" aria-label="Menu">
-        <svg class="pi" aria-hidden="true"><use href="#i-gear"/></svg>
-      </button>
+      <div class="hud-btns">
+        <button id="btnPause" class="icon-btn" type="button" aria-label="Pausa" hidden>
+          <svg class="pi" aria-hidden="true"><use href="#i-pause"/></svg>
+        </button>
+        <button id="btnMenu" class="icon-btn" type="button" aria-label="Menu">
+          <svg class="pi" aria-hidden="true"><use href="#i-gear"/></svg>
+        </button>
+      </div>
     </header>
 
     <div id="stage">
@@ -1805,11 +2023,20 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         </div>
 
         <div class="powers">
-          <button class="pw" data-pw="hammer" type="button">
-            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-hammer"/></svg></span><span class="pw-name">MARTELLO</span><i class="pw-n">0</i>
+          <button class="pw" data-pw="hammer" type="button" aria-label="Martello: toglie un pezzo">
+            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-hammer"/></svg></span><i class="pw-n">0</i>
           </button>
-          <button class="pw" data-pw="rocket" type="button">
-            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-rocket"/></svg></span><span class="pw-name">RAZZO</span><i class="pw-n">0</i>
+          <button class="pw" data-pw="rocket" type="button" aria-label="Razzo: toglie una riga">
+            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-rocket"/></svg></span><i class="pw-n">0</i>
+          </button>
+          <button class="pw" data-pw="paint" type="button" aria-label="Cambia colore: unisce un pezzo al vicino">
+            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-paint"/></svg></span><i class="pw-n">0</i>
+          </button>
+          <button class="pw" data-pw="hand" type="button" aria-label="Mano: sposta un blocco in un buco">
+            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-hand"/></svg></span><i class="pw-n">0</i>
+          </button>
+          <button class="pw" data-pw="hold" type="button" aria-label="Pausa righe: tre turni senza salita">
+            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-hold"/></svg></span><i class="pw-n">0</i>
           </button>
         </div>
       </div>
@@ -1919,8 +2146,26 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   var LINE_SCORE = [0, 100, 250, 500, 800, 1200];
   // bonus che si guadagnano a ogni livello (la bomba non c'e' piu': al suo
   // posto c'e' il blocco scintilla che arriva ogni 1000 punti)
-  var PW_LABEL = { hammer: 'MARTELLO', rocket: 'RAZZO' };
-  var PW_KEYS = ['hammer', 'rocket'];
+  var PW_LABEL = {
+    hammer: 'MARTELLO', rocket: 'RAZZO', paint: 'CAMBIA COLORE',
+    hand: 'MANO', hold: 'PAUSA RIGHE'
+  };
+  var PW_KEYS = ['hammer', 'rocket', 'paint', 'hand', 'hold'];
+
+  // blocchi speciali che arrivano dentro le righe nuove (uno ogni tanto):
+  // JOLLY    = blocco arcobaleno, si trascina attraverso gli altri blocchi
+  //            e riempie un buco qualsiasi della sua riga
+  // BOMBA    = quando la sua riga si chiude esplode 3x3
+  // ANCORA   = non cade mai: resta appeso e lascia un buco
+  var SPECIAL_CHANCE = 0.26;
+  var SPECIAL_KINDS = ['jolly', 'bomb', 'anchor'];
+
+  // PAUSA RIGHE: per quanti turni la pila non sale
+  var HOLD_TURNS = 3;
+
+  // tavola svuotata per intero: bonus fisso
+  var PERFECT_SCORE = 500;
+  var PERFECT_TIME = 5;      // secondi in ATTACCO
 
   // ATTACCO e sfida del giorno vanno a tempo (stesse regole, orologio);
   // CLASSICA finisce quando la pila tocca il soffitto
@@ -1944,6 +2189,83 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     return { target: 900 + (k % 5) * 100, reward: k % 2 ? 'rocket' : 'hammer' };
   }
   function clampPower(n) { return Math.max(0, Math.min(MAX_POWER, n | 0)); }
+  function randomPW() { return PW_KEYS[(Math.random() * PW_KEYS.length) | 0]; }
+
+  /* ---------------- medaglie ---------------- */
+  // traguardi permanenti: restano anche azzerando i record. ognuno ha un
+  // contatore (p) e una soglia (g)
+  var MEDAL_DEFS = [
+    { id: 'first', t: 'PRIMA PARTITA', d: 'gioca la prima partita', p: function () { return S.tot.games; }, g: 1 },
+    { id: 'ten', t: 'DIECI VOLTE', d: 'gioca 10 partite', p: function () { return S.tot.games; }, g: 10 },
+    { id: 'fifty', t: 'ABITUATO', d: 'gioca 50 partite', p: function () { return S.tot.games; }, g: 50 },
+    { id: 'score5', t: 'CINQUE ZERI', d: '5.000 punti in CLASSICA', p: function () { return S.best; }, g: 5000 },
+    { id: 'score10', t: 'DIECI ZERI', d: '10.000 punti in CLASSICA', p: function () { return S.best; }, g: 10000 },
+    { id: 'attack3', t: 'CRONOMETRATO', d: '3.000 punti in ATTACCO', p: function () { return S.bestAttack; }, g: 3000 },
+    { id: 'daily1', t: 'SFIDA VINTA', d: 'vinci una sfida del giorno', p: function () { return S.tot.dailyWon; }, g: 1 },
+    { id: 'daily5', t: 'SFIDANTE', d: 'vinci 5 sfide del giorno', p: function () { return S.tot.dailyWon; }, g: 5 },
+    { id: 'streak7', t: 'SETTE GIORNI', d: 'gioca 7 giorni di fila', p: function () { return S.streak.days; }, g: 7 },
+    { id: 'rows100', t: 'CENTO RIGHE', d: 'chiudi 100 righe in totale', p: function () { return S.tot.rows; }, g: 100 },
+    { id: 'rows500', t: 'CINQUECENTO', d: 'chiudi 500 righe in totale', p: function () { return S.tot.rows; }, g: 500 },
+    { id: 'combo3', t: 'COMBO x3', d: 'arriva a combo x3', p: function () { return S.tot.combo; }, g: 3 },
+    { id: 'combo4', t: 'COMBO x4', d: 'arriva a combo x4', p: function () { return S.tot.combo; }, g: 4 },
+    { id: 'multi5', t: 'CINQUE INSIEME', d: 'chiudi 5 righe insieme', p: function () { return S.tot.multi; }, g: 5 },
+    { id: 'spark50', t: 'CINQUANTA BOTTI', d: 'fai esplodere 50 scintille', p: function () { return S.tot.sparks; }, g: 50 },
+    { id: 'spark200', t: 'DUECENTO BOTTI', d: 'fai esplodere 200 scintille', p: function () { return S.tot.sparks; }, g: 200 },
+    { id: 'level10', t: 'LIVELLO 10', d: 'arriva al livello 10', p: function () { return S.tot.bestLevel; }, g: 10 },
+    { id: 'perfect1', t: 'TAVOLA PULITA', d: 'svuota la tavola una volta', p: function () { return S.tot.perfect; }, g: 1 },
+    { id: 'perfect10', t: 'SPAZZINO', d: 'svuota la tavola 10 volte', p: function () { return S.tot.perfect; }, g: 10 },
+    { id: 'powers25', t: 'MANO SVELTA', d: 'usa 25 bonus', p: function () { return S.tot.powers; }, g: 25 },
+    { id: 'missions10', t: 'MISSIONARIO', d: 'completa 10 missioni del giorno', p: function () { return S.tot.missions; }, g: 10 },
+    { id: 'modes3', t: 'TUTTE LE MODALITA', d: 'gioca classica, attacco e sfida', p: function () { return S.tot.modes && S.tot.modes.classic && S.tot.modes.attack && S.tot.modes.daily ? 1 : 0; }, g: 1 }
+  ];
+
+  function medalValue(m) {
+    try { return m.p() || 0; } catch (e) { return 0; }
+  }
+
+  // medaglie nuove: si controllano dopo i momenti che contano (fine partita,
+  // tavola pulita, missione completata)
+  function checkMedals() {
+    var unlocked = false;
+    for (var i = 0; i < MEDAL_DEFS.length; i++) {
+      var m = MEDAL_DEFS[i];
+      if (S.medals.indexOf(m.id) !== -1) continue;
+      if (medalValue(m) < m.g) continue;
+      S.medals.push(m.id);
+      unlocked = true;
+      showToast('MEDAGLIA: ' + m.t);
+    }
+    if (unlocked) {
+      saveStore();
+      fx.banner('MEDAGLIA', S.medals.length + '/' + MEDAL_DEFS.length, '#f2c94c');
+      sfxBonus();
+    }
+    return unlocked;
+  }
+
+  /* ---------------- serie di giorni ---------------- */
+  function yesterdayKey() {
+    var d = new Date();
+    d.setDate(d.getDate() - 1);
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+  function streakCheck() {
+    var t = dateKey();
+    if (!S.streak.last) {
+      S.streak = { last: t, days: 1 };
+      saveStore();
+      return true;
+    }
+    if (S.streak.last === t) return false;
+    S.streak.days = S.streak.last === yesterdayKey() ? Math.max(1, S.streak.days + 1) : 1;
+    S.streak.last = t;
+    saveStore();
+    return true;
+  }
+  function streakPrize() {
+    var n = S.streak.days | 0;
+    return n >= 7 ? 3 : n >= 3 ? 2 : 1;
+  }
 
   /* tre MISSIONI al giorno: scelte con la data (mai le stesse tre per caso),
      restano uguali fino a mezzanotte e ognuna regala un bonus appena e' fatta.
@@ -1989,8 +2311,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       S.missions.got[i] = Math.min(cfg[i].goal, got);
       if (S.missions.got[i] >= cfg[i].goal) {
         S.missions.done[i] = true;
+        S.tot.missions = (S.tot.missions | 0) + 1;
         var lbl = awardBonus(cfg[i].reward);
         saveStore();
+        checkMedals();
         showToast('MISSIONE: ' + (lbl ? '+1 ' + lbl : 'fatta, portachiavi pieno'));
       } else {
         saveStore();
@@ -2008,8 +2332,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   var timerEl = $('timerTag');
   var comboEl = $('comboTag');
   var goalEl = $('goalTag');
+  var holdEl = $('holdTag');
   var overlay = $('overlay');
   var sheet = $('sheet');
+  var pauseBtn = $('btnPause');
   var toastEl = $('toast');
   var appEl = $('app');
   var powerEls = Array.prototype.slice.call(document.querySelectorAll('.pw'));
@@ -2087,6 +2413,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     nextId: 0,
     hp: new Uint8Array(ROWS * COLS),     // 2 = blocco duro (due colpi), 1 = normale
     spark: new Uint8Array(ROWS * COLS),  // 1 = blocco scintilla (esplode)
+    jolly: new Uint8Array(ROWS * COLS),  // blocco arcobaleno: passa sopra gli altri
+    bomb: new Uint8Array(ROWS * COLS),   // esplode 3x3 quando la riga si chiude
+    anchor: new Uint8Array(ROWS * COLS), // non cade mai, resta appeso
     nextSpark: SPARK_EVERY,              // punteggio del prossimo blocco scintilla
     pendingSpark: 0,                     // scintille guadagnate, in attesa di entrare
     mode: 'classic',            // 'classic' oppure 'attack'
@@ -2103,15 +2432,26 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     timeGained: 0,              // millisecondi regalati dai bonus tempo in ATTACCO
     beatRecord: false,          // questa partita ha gia' superato il record
     prevRecord: 0,              // il record com'era prima di essere superato
-    powers: { hammer: 0, rocket: 0 }, // portachiavi: dura anche tra partite
+    powers: { hammer: 0, rocket: 0, paint: 0, hand: 0, hold: 0 }, // portachiavi: dura anche tra partite
+    hold: 0,                    // turni in cui la pila non sale (PAUSA RIGHE)
+    handAt: -1,                 // blocco scelto con la MANO, in attesa della casella
     daily: { date: '', played: false, won: false },
     missions: { date: '', done: [false, false, false], got: [0, 0, 0] },
     hist: [],                  // ultime 10 partite concluse
-    tot: { games: 0, rows: 0, score: 0, sparks: 0, combo: 0 }, // totali di sempre
+    tot: {                     // totali di sempre (servono anche alle medaglie)
+      games: 0, rows: 0, score: 0, sparks: 0, combo: 0,
+      perfect: 0, powers: 0, missions: 0, dailyWon: 0,
+      bestLevel: 1, multi: 0, modes: {}
+    },
+    medals: [],                // id delle medaglie sbloccate
+    streak: { last: '', days: 0 }, // giorni di fila in cui hai giocato
+    tut: false,                // tutorial iniziale gia' visto
+    maxRows: 0,                // righe chiuse insieme, massimo della partita
     sparksDone: 0,             // blocchi scintilla fatti esplodere in questa partita
     sparkTip: false,           // suggerimento "doppio tocco" gia' mostrato
     armed: null,
     sound: true,
+    music: true,              // musica generata (interruttore a parte dai suoni)
     vibe: true,               // vibrazione quando esplode una riga
     over: false,
     busy: false,
@@ -2136,8 +2476,20 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       if (o && typeof o.vibe === 'boolean') S.vibe = o.vibe;
       if (o && typeof o.sparkTip === 'boolean') S.sparkTip = o.sparkTip;
       if (o && o.bank) {
-        S.powers.hammer = clampPower(o.bank.hammer);
-        S.powers.rocket = clampPower(o.bank.rocket);
+        for (var bk = 0; bk < PW_KEYS.length; bk++) {
+          S.powers[PW_KEYS[bk]] = clampPower(o.bank[PW_KEYS[bk]] || 0);
+        }
+      }
+      if (o && typeof o.music === 'boolean') S.music = o.music;
+      if (o && typeof o.tut === 'boolean') S.tut = o.tut;
+      if (o && Array.isArray(o.medals)) {
+        S.medals = o.medals.filter(function (m) { return typeof m === 'string'; }).slice(0, 40);
+      }
+      if (o && o.streak) {
+        S.streak = {
+          last: String(o.streak.last || ''),
+          days: Math.max(0, o.streak.days | 0)
+        };
       }
       if (o && o.daily) {
         S.daily = { date: String(o.daily.date || ''), played: !!o.daily.played, won: !!o.daily.won };
@@ -2162,7 +2514,14 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
           rows: Math.max(0, o.tot.rows | 0),
           score: Math.max(0, o.tot.score | 0),
           sparks: Math.max(0, o.tot.sparks | 0),
-          combo: Math.max(0, o.tot.combo | 0)
+          combo: Math.max(0, o.tot.combo | 0),
+          perfect: Math.max(0, o.tot.perfect | 0),
+          powers: Math.max(0, o.tot.powers | 0),
+          missions: Math.max(0, o.tot.missions | 0),
+          dailyWon: Math.max(0, o.tot.dailyWon | 0),
+          bestLevel: Math.max(1, o.tot.bestLevel | 0),
+          multi: Math.max(0, o.tot.multi | 0),
+          modes: (o.tot.modes && typeof o.tot.modes === 'object') ? o.tot.modes : {}
         };
       }
       // giorno nuovo: missioni e sfida ripartono
@@ -2182,8 +2541,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         sound: S.sound,
         vibe: S.vibe,
         sparkTip: S.sparkTip,
+        music: S.music,
+        tut: S.tut,
         mode: S.mode === 'daily' ? 'attack' : S.mode,
-        bank: { hammer: S.powers.hammer, rocket: S.powers.rocket },
+        bank: bankOut(),
+        medals: S.medals,
+        streak: S.streak,
         daily: S.daily,
         missions: S.missions,
         hist: S.hist,
@@ -2192,17 +2555,29 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     } catch (e) { /* ignora */ }
   }
 
+  // il portachiavi in forma semplice, per il salvataggio
+  function bankOut() {
+    var out = {};
+    for (var k = 0; k < PW_KEYS.length; k++) out[PW_KEYS[k]] = S.powers[PW_KEYS[k]] || 0;
+    return out;
+  }
+
   // partita in corso: si salva la tavola a ogni turno concluso, cosi' uscendo
   // e rientrando si riprende da dove si era (non si perde nulla)
   function saveGame() {
     if (!S.hasGame || S.over) return;
     try {
       localStorage.setItem(GAME_KEY, JSON.stringify({
-        v: 5,
+        v: 6,
         cellColor: Array.prototype.slice.call(S.cellColor),
         cellId: Array.prototype.slice.call(S.cellId),
         hp: Array.prototype.slice.call(S.hp),
         spark: Array.prototype.slice.call(S.spark),
+        jolly: Array.prototype.slice.call(S.jolly),
+        bomb: Array.prototype.slice.call(S.bomb),
+        anchor: Array.prototype.slice.call(S.anchor),
+        hold: S.hold,
+        maxRows: S.maxRows,
         nextSpark: S.nextSpark,
         pendingSpark: S.pendingSpark,
         nextId: S.nextId,
@@ -2235,7 +2610,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       var raw = localStorage.getItem(GAME_KEY);
       if (!raw) return false;
       var o = JSON.parse(raw);
-      if (!o || !(o.v >= 1 && o.v <= 5)) return false;
+      if (!o || !(o.v >= 1 && o.v <= 6)) return false;
       if (!o.cellColor || o.cellColor.length !== ROWS * COLS) return false;
       if (!o.cellId || o.cellId.length !== ROWS * COLS) return false;
       if (!o.hp || o.hp.length !== ROWS * COLS) return false;
@@ -2244,6 +2619,14 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       S.hp.set(o.hp);
       S.spark.fill(0);
       if (o.spark && o.spark.length === ROWS * COLS) S.spark.set(o.spark);
+      S.jolly.fill(0);
+      S.bomb.fill(0);
+      S.anchor.fill(0);
+      if (o.jolly && o.jolly.length === ROWS * COLS) S.jolly.set(o.jolly);
+      if (o.bomb && o.bomb.length === ROWS * COLS) S.bomb.set(o.bomb);
+      if (o.anchor && o.anchor.length === ROWS * COLS) S.anchor.set(o.anchor);
+      S.hold = Math.max(0, o.hold | 0);
+      S.maxRows = Math.max(0, o.maxRows | 0);
       S.pendingSpark = Math.max(0, o.pendingSpark | 0);
       S.nextId = o.nextId | 0;
       S.score = o.score | 0;
@@ -2257,11 +2640,11 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       S.timeGained = Math.max(0, o.timeGained | 0);
       S.beatRecord = !!o.beatRecord;
       S.prevRecord = Math.max(0, o.prevRecord | 0);
-      S.powers = {
-        hammer: Math.max(0, (o.powers && o.powers.hammer) | 0),
-        rocket: Math.max(0, (o.powers && o.powers.rocket) | 0)
-      };
+      for (var pk = 0; pk < PW_KEYS.length; pk++) {
+        S.powers[PW_KEYS[pk]] = clampPower(o.powers && o.powers[PW_KEYS[pk]]);
+      }
       S.armed = null;
+      S.handAt = -1;
       S.turn = o.turn | 0;
       // il livello dipende solo dal punteggio: si ricalcola dal salvataggio
       S.level = levelFor(S.score);
@@ -2302,8 +2685,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   var SCALE = [261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 523.25,
     587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66];
 
-  function audio() {
-    if (!S.sound) return null;
+  // il contesto si crea una volta sola. SUONI decide se partono gli effetti,
+  // MUSICA se parte il sottofondo: due interruttori separati.
+  function audioRaw() {
     try {
       if (!AC) {
         var Ctx = window.AudioContext || window.webkitAudioContext;
@@ -2330,6 +2714,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       if (AC.state === 'suspended' && AC.resume) AC.resume();
       return AC;
     } catch (e) { return null; }
+  }
+  function audio() {
+    if (!S.sound) return null;
+    return audioRaw();
   }
 
   function impulseBuf(sec, decay) {
@@ -2558,6 +2946,23 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
 
   // bonus usato: ognuno ha il suo carattere
   function sfxPower(kind) {
+    if (kind === 'paint') {
+      for (var q = 0; q < 6; q++) {
+        voice({ f: SCALE[6 + (q % 4)] * 1.02, dur: 0.18, type: 'sine', vol: 0.03, when: q * 0.035, wet: 0.4 });
+      }
+      noise({ dur: 0.22, vol: 0.04, filter: 'highpass', cut: 3200, wet: 0.3 });
+      return;
+    }
+    if (kind === 'hand') {
+      noise({ dur: 0.16, vol: 0.05, filter: 'bandpass', cut: 900, cut2: 2600, q: 1.6 });
+      voice({ f: 320, f2: 640, dur: 0.2, type: 'triangle', vol: 0.04, wet: 0.2 });
+      return;
+    }
+    if (kind === 'hold') {
+      voice({ f: 220, f2: 330, dur: 0.5, type: 'sine', vol: 0.06, wet: 0.3 });
+      voice({ f: 165, f2: 110, dur: 0.6, type: 'triangle', vol: 0.04, when: 0.05, wet: 0.3 });
+      return;
+    }
     if (kind === 'hammer') {
       noise({ dur: 0.12, vol: 0.09, filter: 'bandpass', cut: 1800, cut2: 700, q: 3 });
       voice({ f: 480 * jitter(30), f2: 220, dur: 0.2, type: 'square', vol: 0.05, cut: 2600, wet: 0.2 });
@@ -2586,6 +2991,110 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       voice({ f: seq[i] * jitter(14), dur: 0.26, type: 'triangle', vol: 0.05, when: i * 0.07, cut: 5200, wet: 0.3 });
     }
   }
+
+  /* ---------------- musica generata ---------------- */
+  // Un giro di sedici ottavi costruito al volo: basso, arpeggio e un click
+  // leggero. Nessun file audio, solo oscillatori, quindi qualche centinaio
+  // di byte. Ha un volume suo e un interruttore suo (MUSICA), indipendente
+  // dai suoni: chi vuole silenzio totale spegne entrambi.
+  var MUS = { timer: 0, step: 0, at: 0, gain: null };
+  var MUS_STEP = 0.142;                       // ottavi, circa 105 BPM
+  var MUS_LEAD = [0, 2, 4, 2, 4, 6, 4, 2, 0, 2, 4, 6, 7, 6, 4, 2];
+  var MUS_BASS = [0, 0, 3, 3, 4, 4, 2, 2];
+
+  function musTone(f, dur, type, vol, when, cut) {
+    var ac = audioRaw();
+    if (!ac || !MUS.gain) return;
+    try {
+      var t = Math.max(ac.currentTime, when || ac.currentTime);
+      var osc = ac.createOscillator();
+      var g = ac.createGain();
+      osc.type = type || 'triangle';
+      osc.frequency.setValueAtTime(Math.max(20, f), t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(Math.max(0.0002, vol || 0.02), t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      if (cut) {
+        var flt = ac.createBiquadFilter();
+        flt.type = 'lowpass';
+        flt.frequency.value = cut;
+        osc.connect(flt);
+        flt.connect(g);
+      } else {
+        osc.connect(g);
+      }
+      g.connect(MUS.gain);
+      osc.start(t);
+      osc.stop(t + dur + 0.05);
+    } catch (e) { /* ignora */ }
+  }
+
+  // una battuta di sedici ottavi: il basso tiene il tempo, l'arpeggio disegna
+  // la melodia e il click segna i quarti
+  function musBar(step, t) {
+    var lead = MUS_LEAD[step];
+    musTone(SCALE[lead] * 2, 0.13, 'triangle', 0.026, t, 4200);
+    if (step % 4 === 0) {
+      var b = MUS_BASS[(step / 4) | 0] || 0;
+      musTone(SCALE[b] / 2, 0.55, 'sine', 0.055, t, 900);
+      musTone(SCALE[b] * 2, 0.09, 'square', 0.008, t, 1800);
+    }
+    if (step % 8 === 2) musTone(1568, 0.03, 'square', 0.006, t, 6000);
+  }
+
+  function musicTick() {
+    var ac = audioRaw();
+    if (!ac || !MUS.gain) return;
+    var guard = 0;
+    while (MUS.at < ac.currentTime + 0.4 && guard++ < 10) {
+      musBar(MUS.step, MUS.at);
+      MUS.step = (MUS.step + 1) % 16;
+      MUS.at += MUS_STEP;
+    }
+  }
+
+  function musicStart() {
+    if (!S.music) return;
+    var ac = audioRaw();
+    if (!ac) return;
+    if (!MUS.gain) {
+      MUS.gain = ac.createGain();
+      MUS.gain.gain.value = 0;
+      MUS.gain.connect(master || ac.destination);
+    }
+    MUS.gain.gain.cancelScheduledValues(ac.currentTime);
+    MUS.gain.gain.linearRampToValueAtTime(0.14, ac.currentTime + 1.2);
+    if (MUS.timer) return;
+    MUS.step = 0;
+    MUS.at = ac.currentTime + 0.08;
+    MUS.timer = setInterval(musicTick, 140);
+  }
+
+  function musicStop() {
+    if (MUS.timer) { clearInterval(MUS.timer); MUS.timer = 0; }
+    var ac = audioRaw();
+    if (ac && MUS.gain) {
+      try {
+        MUS.gain.gain.cancelScheduledValues(ac.currentTime);
+        MUS.gain.gain.linearRampToValueAtTime(0.0001, ac.currentTime + 0.5);
+      } catch (e) { /* ignora */ }
+    }
+  }
+
+  function musicSet(on) {
+    S.music = !!on;
+    saveStore();
+    if (S.music) musicStart(); else musicStop();
+  }
+
+  // la musica parte al primo tocco (i browser bloccano l'audio automatico)
+  var musicBooted = false;
+  function bootMusic() {
+    if (musicBooted) return;
+    musicBooted = true;
+    if (S.music) musicStart();
+  }
+
   /* ---------------- indici e rendering ---------------- */
   function newPieceId() {
     S.nextId = (S.nextId + 1) | 0;
@@ -2633,9 +3142,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         c.classList.add('filled');
         c.classList.toggle('hard', S.hp[i] === 2);
         c.classList.toggle('spark', S.spark[i] === 1);
+        c.classList.toggle('jolly', S.jolly[i] === 1);
+        c.classList.toggle('bomb', S.bomb[i] === 1);
+        c.classList.toggle('anchor', S.anchor[i] === 1);
         c.style.setProperty('--c', COLORS[v - 1]);
       } else {
-        c.classList.remove('filled', 'hard', 'spark');
+        c.classList.remove('filled', 'hard', 'spark', 'jolly', 'bomb', 'anchor');
       }
     }
     // dentro un pezzo i blocchi si toccano; tra pezzi diversi resta lo stacco
@@ -2682,6 +3194,20 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   }
 
   function renderLevel() { levelEl.textContent = 'LV ' + S.level; }
+
+  // PAUSA RIGHE: quanti turni mancano prima che la pila riprenda a salire
+  function renderHold() {
+    if (holdEl) {
+      if (S.hold > 0 && S.hasGame && !S.over) {
+        holdEl.hidden = false;
+        holdEl.textContent = 'PAUSA ' + S.hold;
+      } else {
+        holdEl.hidden = true;
+      }
+    }
+    // il tasto pausa esiste solo mentre c'e' una partita da mettere in pausa
+    if (pauseBtn) pauseBtn.hidden = !(S.hasGame && !S.over);
+  }
 
   /* ---------------- orologio della modalita' ATTACCO ---------------- */
   var clockId = 0;
@@ -2736,8 +3262,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
 
   function addTime(rows) {
     if (!timedMode() || S.over || !S.hasGame) return 0;
-    var secs = TIME_BONUS[Math.min(rows, 5)];
-    if (!secs) return 0;
+    return addTimeSecs(TIME_BONUS[Math.min(rows, 5)]);
+  }
+
+  // secondi esatti (serve anche al PERFECT CLEAR, che non e' una riga)
+  function addTimeSecs(secs) {
+    if (!timedMode() || S.over || !S.hasGame || !secs) return 0;
     var room = TIME_MAX * 1000 - S.time;
     if (room <= 0) { showTimeCap(); return 0; }
     // quanto entra davvero: al tetto si aggiunge solo lo spazio rimasto
@@ -3041,7 +3571,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     for (var i = 0; i < moves.length; i++) {
       items.push({
         to: moves[i].to, color: moves[i].color, hp: moves[i].hp || 1,
-        id: moves[i].id || 0, sp: moves[i].sp ? 1 : 0
+        id: moves[i].id || 0, sp: moves[i].sp ? 1 : 0,
+        jy: moves[i].jy ? 1 : 0, bm: moves[i].bm ? 1 : 0, an: moves[i].an ? 1 : 0
       });
     }
     for (var j = 0; j < moves.length; j++) {
@@ -3049,12 +3580,18 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       S.hp[moves[j].from] = 0;
       S.cellId[moves[j].from] = 0;
       S.spark[moves[j].from] = 0;
+      S.jolly[moves[j].from] = 0;
+      S.bomb[moves[j].from] = 0;
+      S.anchor[moves[j].from] = 0;
     }
     for (var k = 0; k < items.length; k++) {
       S.cellColor[items[k].to] = items[k].color;
       S.hp[items[k].to] = items[k].hp;
       S.cellId[items[k].to] = items[k].id;
       S.spark[items[k].to] = items[k].sp;
+      S.jolly[items[k].to] = items[k].jy;
+      S.bomb[items[k].to] = items[k].bm;
+      S.anchor[items[k].to] = items[k].an;
     }
     reindex();
   }
@@ -3075,6 +3612,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   }
 
   function planPieceFall(grid, bar) {
+    // un blocco ancora non si muove di un pixel, nemmeno sotto il vuoto
+    if (S.anchor[idx(bar.row, bar.col)]) return [];
     var d = fallDistance(grid, bar.row, bar.col, bar.len);
     if (!d) return [];
     var moves = [];
@@ -3082,10 +3621,11 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       var c = bar.col + k;
       var v = grid[idx(bar.row, c)];
       if (!v) continue;
+      var from = idx(bar.row, c);
       moves.push({
-        from: idx(bar.row, c), to: idx(bar.row + d, c), color: v,
-        hp: S.hp[idx(bar.row, c)], id: S.cellId[idx(bar.row, c)],
-        sp: S.spark[idx(bar.row, c)],
+        from: from, to: idx(bar.row + d, c), color: v,
+        hp: S.hp[from], id: S.cellId[from],
+        sp: S.spark[from], jy: S.jolly[from], bm: S.bomb[from], an: S.anchor[from],
         jl: k > 0, jr: k < bar.len - 1
       });
     }
@@ -3100,19 +3640,25 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     var moves = [];
     for (var i = 0; i < bars.length; i++) {
       var bar = bars[i];
+      // le ancore restano appese: sono loro a tenere i buchi aperti
+      var stuck = false;
+      for (var q = 0; q < bar.len; q++) if (S.anchor[idx(bar.row, bar.col + q)]) stuck = true;
+      if (stuck) continue;
       var d = fallDistance(grid, bar.row, bar.col, bar.len);
       if (!d) continue;
       for (var k = 0; k < bar.len; k++) {
         var c = bar.col + k;
-        var v = grid[idx(bar.row, c)];
-        var h = hg[idx(bar.row, c)] || 1;
-        grid[idx(bar.row, c)] = 0;
-        hg[idx(bar.row, c)] = 0;
+        var from = idx(bar.row, c);
+        var v = grid[from];
+        var h = hg[from] || 1;
+        grid[from] = 0;
+        hg[from] = 0;
         grid[idx(bar.row + d, c)] = v;
         hg[idx(bar.row + d, c)] = h;
         moves.push({
-          from: idx(bar.row, c), to: idx(bar.row + d, c), color: v,
-          hp: h, id: S.cellId[idx(bar.row, c)], sp: S.spark[idx(bar.row, c)],
+          from: from, to: idx(bar.row + d, c), color: v,
+          hp: h, id: S.cellId[from], sp: S.spark[from],
+          jy: S.jolly[from], bm: S.bomb[from], an: S.anchor[from],
           jl: k > 0, jr: k < bar.len - 1
         });
       }
@@ -3195,8 +3741,11 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     var clean = 0;
     var last = 0;
     var n = rows.length;
+    if (n > S.maxRows) S.maxRows = n;
     // i blocchi scintilla chiusi dentro le righe scoppiano come bombe
     var sparked = [];
+    // e le BOMBE chiuse fanno lo stesso, con il loro colore
+    var bombed = [];
 
     // impatto: lampo su tutto lo schermo, tabellone che incassa il colpo e,
     // per due o piu' righe, la scritta gigante che piomba dall'alto
@@ -3270,10 +3819,14 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
           left++;
         } else {
           if (S.spark[ii]) sparked.push(ii);
+          if (S.bomb[ii]) bombed.push(ii);
           S.cellColor[ii] = 0;
           S.hp[ii] = 0;
           S.cellId[ii] = 0;
           S.spark[ii] = 0;
+          S.jolly[ii] = 0;
+          S.bomb[ii] = 0;
+          S.anchor[ii] = 0;
         }
       }
       // riga fatta solo di duri: resta piena, si chiude al prossimo giro
@@ -3285,6 +3838,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     // 3b) ogni blocco scintilla chiuso apre un buco 3x3 con effetto bomba
     if (sparked.length) {
       await sparkBlast(sparked);
+      if (S.gen !== g) return empty;
+    }
+    if (bombed.length) {
+      await sparkBlast(bombed, true);
       if (S.gen !== g) return empty;
     }
 
@@ -3339,6 +3896,30 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     if (lv > S.level) levelUp(lv);
     // le missioni del giorno crescono con la partita migliore di oggi
     missionHit('points', S.score, true);
+  }
+
+  /* blocchi speciali: dentro una riga nuova ogni tanto arriva JOLLY, BOMBA o
+     ANCORA. Devono essere pezzi da UN blocco, altrimenti trascinarli o
+     lasciarli fermi romperebbe la regola "il pezzo cade intero"; se la riga
+     non ha pezzi singoli, l'ultimo blocco di un pezzo si stacca apposta. */
+  function markSpecial(parts) {
+    if (!parts.length || Math.random() > SPECIAL_CHANCE) return;
+    var singles = [];
+    var i;
+    for (i = 0; i < parts.length; i++) if (parts[i].len === 1) singles.push(i);
+    var at = -1;
+    if (singles.length) {
+      at = singles[(Math.random() * singles.length) | 0];
+    } else {
+      var pick = (Math.random() * parts.length) | 0;
+      var p = parts[pick];
+      if (p.len < 2) return;
+      var tail = { col: p.col + p.len - 1, len: 1, color: p.color, hard: false };
+      p.len -= 1;
+      parts.splice(pick + 1, 0, tail);
+      at = pick + 1;
+    }
+    parts[at].special = SPECIAL_KINDS[(Math.random() * SPECIAL_KINDS.length) | 0];
   }
 
   // mette in tavola un blocco scintilla appoggiato a qualcosa (mai a mezz'aria).
@@ -3402,9 +3983,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
 
   // bomba del blocco scintilla: 3x3 intorno al blocco chiuso, con lampo,
   // raggiera e detriti che escono dal tabellone
-  async function sparkBlast(list) {
+  async function sparkBlast(list, isBomb) {
     // piu' scintille scoppiano nello stesso turno, piu' il botto e' grosso:
     // onde d'urto piu' larghe, lampo, raggi, tavola che pulsa e schermo che trema
+    var col = isBomb ? '#ff7a3d' : '#f2c63f';
     var many = Math.min(Math.max(list.length, 1), 5);
     var hit = {};
     for (var k = 0; k < list.length; k++) {
@@ -3422,7 +4004,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       var y = rect.top + rect.height / 2;
       var far = Math.max(window.innerWidth, window.innerHeight);
       for (var wv = 0; wv < many; wv++) {
-        fx.ring(x, y, wv ? '#fffdf0' : '#f2c63f', far * (0.8 + wv * 0.12), 620 + wv * 90, wv * 70, 14 - wv * 3);
+        fx.ring(x, y, wv ? '#fffdf0' : col, far * (0.8 + wv * 0.12), 620 + wv * 90, wv * 70, 14 - wv * 3);
       }
     }
     if (many > 1) {
@@ -3431,12 +4013,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       var bx = br.left + br.width / 2;
       var by = br.top + br.height / 2;
       var reach = Math.max(window.innerWidth, window.innerHeight);
-      fx.ring(bx, by, '#ffe27a', reach * (1.0 + many * 0.12), 780, 0, 10 + many * 5);
+      fx.ring(bx, by, col, reach * (1.0 + many * 0.12), 780, 0, 10 + many * 5);
       fx.ring(bx, by, '#fffdf0', reach * 0.55, 520, 90, 6);
     }
-    fx.flash(2 + (many - 1) * 1.4, '#f2c63f');
-    fx.rays('#f2c63f');
-    punchBoard('#f2c63f', many);
+    fx.flash(2 + (many - 1) * 1.4, col);
+    fx.rays(col);
+    punchBoard(col, many);
     shake(3 + (many - 1) * 3);
     sfxSparkBoom(many);
 
@@ -3449,13 +4031,18 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       S.hp[ci] = 0;
       S.cellId[ci] = 0;
       S.spark[ci] = 0;
+      S.jolly[ci] = 0;
+      S.bomb[ci] = 0;
+      S.anchor[ci] = 0;
       n++;
     }
     reindex();
     paint();
     if (n) addScore(40 + n * 10);
-    S.sparksDone += list.length;
-    missionHit('spark', list.length, false);
+    if (!isBomb) {
+      S.sparksDone += list.length;
+      missionHit('spark', list.length, false);
+    }
     popScore(many > 1 ? 'MEGA BOMBA' : 'BOMBA', many > 1 ? 4 : 3);
     await sleep(Math.round(T.burst * 0.6));
   }
@@ -3463,6 +4050,25 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   function boardEmpty() {
     for (var i = 0; i < S.cellColor.length; i++) if (S.cellColor[i]) return false;
     return true;
+  }
+
+  // TAVOLA PULITA: momento speciale, punti e (in ATTACCO) secondi in regalo.
+  // Poi arrivano comunque le due righe nuove, cosi' la partita continua.
+  function perfectClear() {
+    S.tot.perfect = (S.tot.perfect | 0) + 1;
+    addScore(PERFECT_SCORE);
+    addTimeSecs(PERFECT_TIME);
+    saveStore();
+    // prima le medaglie (che possono far comparire il loro banner), poi il
+    // banner del PERFECT resta quello che si vede
+    checkMedals();
+    fx.banner('PERFECT', 'TAVOLA PULITA', '#7fe0c0');
+    fx.rays('#7fe0c0');
+    punchBoard('#7fe0c0', 3);
+    shake(4);
+    sfxBonus();
+    popScore('PERFECT +' + PERFECT_SCORE, 4);
+    checkMedals();
   }
 
   /* doppio tocco su un blocco scintilla: scoppia dove si trova, senza
@@ -3509,12 +4115,13 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     await resolveRows(0);
     if (S.gen !== g) return;
 
+    // tavola svuotata dalla bomba: momento speciale e due righe subito
     if (boardEmpty()) {
+      perfectClear();
       await addRisingRowAnimated();
       await sleep(90);
       await addRisingRowAnimated();
       if (S.gen !== g) return;
-      showToast('TAVOLA PULITA! +2 righe');
     }
 
     S.busy = false;
@@ -3677,6 +4284,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         S.hp[to] = S.hp[from];
         S.cellId[to] = S.cellId[from];
         S.spark[to] = S.spark[from];
+        S.jolly[to] = S.jolly[from];
+        S.bomb[to] = S.bomb[from];
+        S.anchor[to] = S.anchor[from];
       }
     }
     for (var rr = 0; rr < 4; rr++) {
@@ -3686,6 +4296,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         S.hp[ci2] = 0;
         S.cellId[ci2] = 0;
         S.spark[ci2] = 0;
+        S.jolly[ci2] = 0;
+        S.bomb[ci2] = 0;
+        S.anchor[ci2] = 0;
       }
     }
     reindex();
@@ -3714,6 +4327,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         S.hp[idx(r, c2)] = S.hp[idx(r + 1, c2)];
         S.cellId[idx(r, c2)] = S.cellId[idx(r + 1, c2)];
         S.spark[idx(r, c2)] = S.spark[idx(r + 1, c2)];
+        S.jolly[idx(r, c2)] = S.jolly[idx(r + 1, c2)];
+        S.bomb[idx(r, c2)] = S.bomb[idx(r + 1, c2)];
+        S.anchor[idx(r, c2)] = S.anchor[idx(r + 1, c2)];
       }
     }
     for (var c3 = 0; c3 < COLS; c3++) {
@@ -3721,6 +4337,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       S.hp[idx(ROWS - 1, c3)] = 0;
       S.cellId[idx(ROWS - 1, c3)] = 0;
       S.spark[idx(ROWS - 1, c3)] = 0;
+      S.jolly[idx(ROWS - 1, c3)] = 0;
+      S.bomb[idx(ROWS - 1, c3)] = 0;
+      S.anchor[idx(ROWS - 1, c3)] = 0;
     }
     reindex();
     return true;
@@ -3731,6 +4350,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     if (!pushStackUp()) return false;
 
     var parts = makeRowParts(hardProb);
+    markSpecial(parts);
     var added = [];
     for (var n = 0; n < parts.length; n++) {
       var p = parts[n];
@@ -3740,6 +4360,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         S.cellColor[ci] = p.color;
         S.hp[ci] = p.hard ? 2 : 1;
         S.cellId[ci] = pid;
+        S.jolly[ci] = p.special === 'jolly' ? 1 : 0;
+        S.bomb[ci] = p.special === 'bomb' ? 1 : 0;
+        S.anchor[ci] = p.special === 'anchor' ? 1 : 0;
         added.push(ci);
       }
     }
@@ -3759,6 +4382,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     if (topRowFull() && !sparkRescue()) { gameOver(); return false; }
 
     var parts = makeRowParts();
+    markSpecial(parts);
     var stepY = cells[0].getBoundingClientRect().height + GAP;
     var last = cellRel(idx(ROWS - 1, 0));
     var belowY = last.y + last.h + GAP;
@@ -3799,6 +4423,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
           S.hp[idx(r2, c2)] = S.hp[idx(r2 + 1, c2)];
           S.cellId[idx(r2, c2)] = S.cellId[idx(r2 + 1, c2)];
           S.spark[idx(r2, c2)] = S.spark[idx(r2 + 1, c2)];
+          S.jolly[idx(r2, c2)] = S.jolly[idx(r2 + 1, c2)];
+          S.bomb[idx(r2, c2)] = S.bomb[idx(r2 + 1, c2)];
+          S.anchor[idx(r2, c2)] = S.anchor[idx(r2 + 1, c2)];
         }
       }
       for (var c3 = 0; c3 < COLS; c3++) {
@@ -3806,6 +4433,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         S.hp[idx(ROWS - 1, c3)] = 0;
         S.cellId[idx(ROWS - 1, c3)] = 0;
         S.spark[idx(ROWS - 1, c3)] = 0;
+        S.jolly[idx(ROWS - 1, c3)] = 0;
+        S.bomb[idx(ROWS - 1, c3)] = 0;
+        S.anchor[idx(ROWS - 1, c3)] = 0;
       }
       for (var p2 = 0; p2 < parts.length; p2++) {
         var part2 = parts[p2];
@@ -3815,6 +4445,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
           S.cellColor[ci2] = part2.color;
           S.hp[ci2] = part2.hard ? 2 : 1;
           S.cellId[ci2] = pid2;
+          S.jolly[ci2] = part2.special === 'jolly' ? 1 : 0;
+          S.bomb[ci2] = part2.special === 'bomb' ? 1 : 0;
+          S.anchor[ci2] = part2.special === 'anchor' ? 1 : 0;
         }
       }
       gridEl.style.transition = 'none';
@@ -3858,8 +4491,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     saveGame();
 
     if (S.over || hasAnyMove()) return;
-    if (S.powers.hammer + S.powers.rocket > 0) {
-      showToast('Nessuna mossa: usa un MARTELLO o un RAZZO');
+    var anyPower = 0;
+    for (var kp = 0; kp < PW_KEYS.length; kp++) anyPower += S.powers[PW_KEYS[kp]] || 0;
+    if (anyPower > 0) {
+      showToast('Nessuna mossa: usa un BONUS');
       return;
     }
     gameOver();
@@ -3874,6 +4509,19 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     var row = bar.row;
     var len = bar.len;
 
+    // il JOLLY passa sopra gli altri blocchi, ma atterra solo sul vuoto:
+    // qui si controlla che la destinazione sia libera (o del pezzo stesso)
+    var ownId = S.cellBar[idx(row, bar.col)];
+    for (var z = 0; z < len; z++) {
+      var dest = idx(row, targetCol + z);
+      if (S.cellColor[dest] && S.cellBar[dest] !== ownId) {
+        S.busy = false;
+        sfxBad();
+        showToast('Casella occupata: il JOLLY entra solo nel vuoto');
+        return false;
+      }
+    }
+
     // 1) il pezzo si sposta nella sua riga. Lo stato cambia senza fade: il
     //    pezzo era gia' li' sotto la mano (la copia trascinata), quindi non
     //    deve comparire con una dissolvenza.
@@ -3882,23 +4530,38 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       var hps = [];
       var ids = [];
       var sps = [];
+      var jys = [];
+      var bms = [];
+      var ans = [];
       for (var k = 0; k < len; k++) {
-        colors.push(S.cellColor[idx(row, bar.col + k)]);
-        hps.push(S.hp[idx(row, bar.col + k)]);
-        ids.push(S.cellId[idx(row, bar.col + k)]);
-        sps.push(S.spark[idx(row, bar.col + k)]);
+        var src = idx(row, bar.col + k);
+        colors.push(S.cellColor[src]);
+        hps.push(S.hp[src]);
+        ids.push(S.cellId[src]);
+        sps.push(S.spark[src]);
+        jys.push(S.jolly[src]);
+        bms.push(S.bomb[src]);
+        ans.push(S.anchor[src]);
       }
       for (var k2 = 0; k2 < len; k2++) {
-        S.cellColor[idx(row, bar.col + k2)] = 0;
-        S.hp[idx(row, bar.col + k2)] = 0;
-        S.cellId[idx(row, bar.col + k2)] = 0;
-        S.spark[idx(row, bar.col + k2)] = 0;
+        var cl = idx(row, bar.col + k2);
+        S.cellColor[cl] = 0;
+        S.hp[cl] = 0;
+        S.cellId[cl] = 0;
+        S.spark[cl] = 0;
+        S.jolly[cl] = 0;
+        S.bomb[cl] = 0;
+        S.anchor[cl] = 0;
       }
       for (var k3 = 0; k3 < len; k3++) {
-        S.cellColor[idx(row, targetCol + k3)] = colors[k3];
-        S.hp[idx(row, targetCol + k3)] = hps[k3];
-        S.cellId[idx(row, targetCol + k3)] = ids[k3];
-        S.spark[idx(row, targetCol + k3)] = sps[k3];
+        var ds = idx(row, targetCol + k3);
+        S.cellColor[ds] = colors[k3];
+        S.hp[ds] = hps[k3];
+        S.cellId[ds] = ids[k3];
+        S.spark[ds] = sps[k3];
+        S.jolly[ds] = jys[k3];
+        S.bomb[ds] = bms[k3];
+        S.anchor[ds] = ans[k3];
       }
       reindex();
       paint();
@@ -3919,9 +4582,15 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     await sleep(80);
     if (S.gen !== g) return false;
 
-    // 4) entra la riga nuova e spinge tutto in alto.
-    //    Se la tavola era vuota: due righe subito e un bonus in regalo
-    if (boardEmpty()) {
+    // 4) entra la riga nuova e spinge tutto in alto. Con PAUSA RIGHE attiva
+    //    la pila sta ferma; se la tavola era vuota: momento speciale e due righe
+    var emptyNow = boardEmpty();
+    if (emptyNow) perfectClear();
+    if (S.hold > 0) {
+      S.hold = Math.max(0, S.hold - 1);
+      renderHold();
+      showToast(S.hold ? 'PAUSA RIGHE: ' + S.hold + ' turni' : 'PAUSA RIGHE finita');
+    } else if (emptyNow) {
       await addRisingRowAnimated();
       await sleep(90);
       if (!(await addRisingRowAnimated())) { S.busy = false; return true; }
@@ -3954,10 +4623,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   function grantBonus(silent) {
     if (S.over) return '';
     var k = PW_KEYS[(Math.random() * PW_KEYS.length) | 0];
-    // al massimo 9 per tipo: se uno e' pieno si passa all'altro
+    // al massimo 9 per tipo: se uno e' pieno si passa a un altro
     if (S.powers[k] >= MAX_POWER) {
-      var other = k === 'hammer' ? 'rocket' : 'hammer';
-      if (S.powers[other] < MAX_POWER) k = other;
+      for (var i = 1; i <= PW_KEYS.length; i++) {
+        var alt = PW_KEYS[(PW_KEYS.indexOf(k) + i) % PW_KEYS.length];
+        if (S.powers[alt] < MAX_POWER) { k = alt; break; }
+      }
     }
     S.powers[k] = clampPower(S.powers[k] + 1);
     saveStore();
@@ -3972,9 +4643,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   // tipo deciso prima
   function awardBonus(k) {
     if (S.powers[k] >= MAX_POWER) {
-      var other = k === 'hammer' ? 'rocket' : 'hammer';
-      if (S.powers[other] >= MAX_POWER) return '';
-      k = other;
+      var free = null;
+      for (var i = 0; i < PW_KEYS.length; i++) {
+        if (S.powers[PW_KEYS[i]] < MAX_POWER) { free = PW_KEYS[i]; break; }
+      }
+      if (!free) return '';
+      k = free;
     }
     S.powers[k] = clampPower(S.powers[k] + 1);
     renderPowers();
@@ -4006,6 +4680,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     }
   }
 
+  // il blocco scelto con la MANO si segna con un contorno: qui si toglie
+  function clearHandPick() {
+    if (S.handAt >= 0 && cells[S.handAt]) cells[S.handAt].classList.remove('hand-pick');
+    S.handAt = -1;
+  }
+
   function arm(k) {
     if (S.over || S.busy) return;
     if (!S.powers[k]) {
@@ -4013,14 +4693,173 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       showToast('Nessun ' + PW_LABEL[k] + ': si guadagna a ogni livello');
       return;
     }
-    S.armed = S.armed === k ? null : k;
-    document.body.classList.toggle('targeting', !!S.armed);
+    // PAUSA RIGHE non ha un bersaglio: si attiva e basta
+    if (k === 'hold') { useHold(); return; }
+    if (S.armed === k) {
+      S.armed = null;
+      clearHandPick();
+      document.body.classList.toggle('targeting', false);
+      renderPowers();
+      return;
+    }
+    clearHandPick();
+    S.armed = k;
+    document.body.classList.toggle('targeting', true);
     renderPowers();
-    if (S.armed) showToast('Tocca un blocco: ' + PW_LABEL[k]);
+    showToast(k === 'hand' ? 'Tocca il blocco da spostare' : 'Tocca un blocco: ' + PW_LABEL[k]);
+  }
+
+  // PAUSA RIGHE: per tre turni la pila non sale
+  function useHold() {
+    if (!S.powers.hold || S.over || S.busy) return;
+    S.powers.hold = clampPower(S.powers.hold - 1);
+    S.hold = HOLD_TURNS;
+    S.armed = null;
+    document.body.classList.remove('targeting');
+    saveStore();
+    renderPowers();
+    renderHold();
+    sfxPower('hold');
+    showToast('PAUSA RIGHE: ' + HOLD_TURNS + ' turni senza salita');
+  }
+
+  /* CAMBIA COLORE: tocca un pezzo e prende il colore (e il pezzo) del vicino
+     piu' forte nella stessa riga, cosi' si muovono insieme. Se la riga e' vuota
+     il pezzo passa al colore successivo. */
+  function countRowColor(row, color, skipPid) {
+    var n = 0;
+    for (var c = 0; c < COLS; c++) {
+      var i = idx(row, c);
+      if (S.cellColor[i] === color && S.cellId[i] !== skipPid) n++;
+    }
+    return n;
+  }
+
+  async function usePaint(r, c) {
+    var i = idx(r, c);
+    if (!S.cellColor[i]) { sfxBad(); showToast('Qui non c \u00e8 niente da colorare'); return; }
+    var g = S.gen;
+    var pid = S.cellId[i];
+    var color = S.cellColor[i];
+    var leftCol = 0, rightCol = 0;
+    for (var cl = c - 1; cl >= 0; cl--) { if (S.cellColor[idx(r, cl)]) { leftCol = S.cellColor[idx(r, cl)]; break; } }
+    for (var cr = c + 1; cr < COLS; cr++) { if (S.cellColor[idx(r, cr)]) { rightCol = S.cellColor[idx(r, cr)]; break; } }
+    var target = 0;
+    if (leftCol && rightCol) {
+      target = countRowColor(r, leftCol, pid) >= countRowColor(r, rightCol, pid) ? leftCol : rightCol;
+    } else {
+      target = leftCol || rightCol;
+    }
+    if (!target || target === color) target = (color % COLORS.length) + 1;
+    var targetPid = 0;
+    for (var q = 0; q < S.cellColor.length; q++) {
+      if (S.cellColor[q] !== target || S.cellId[q] === pid) continue;
+      if (Math.floor(q / COLS) === r) { targetPid = S.cellId[q]; break; }
+    }
+
+    S.powers.paint = clampPower(S.powers.paint - 1);
+    S.tot.powers = (S.tot.powers | 0) + 1;
+    saveStore();
+    S.armed = null;
+    S.busy = true;
+    document.body.classList.remove('targeting');
+    renderPowers();
+    sfxPower('paint');
+
+    for (var k = 0; k < S.cellColor.length; k++) {
+      if (S.cellId[k] !== pid) continue;
+      S.cellColor[k] = target;
+      if (targetPid) S.cellId[k] = targetPid;
+    }
+    reindex();
+    paint();
+    // lampo sul pezzo appena colorato
+    var rect = cells[i].getBoundingClientRect();
+    fx.ring(rect.left + rect.width / 2, rect.top + rect.height / 2, COLORS[target - 1], 140, 520, 0, 7);
+    fx.emit(rect.left + rect.width / 2, rect.top + rect.height / 2, COLORS[target - 1], 8, 0.8);
+
+    await sleep(220);
+    if (S.gen !== g) return;
+    await settleAnimated();
+    if (S.gen !== g) return;
+    await resolveRows(0);
+    if (S.gen !== g) return;
+
+    S.busy = false;
+    flushSpark();
+    saveGame();
+    ensurePlayable();
+  }
+
+  /* MANO: due tocchi. Il primo sceglie un blocco, il secondo una casella vuota
+     (in qualsiasi riga). Il blocco si sposta di uno solo: la pila resta com'era,
+     poi gravita' e scoppi fanno il resto. */
+  async function useHand(r, c) {
+    var to = idx(r, c);
+    if (S.handAt < 0) {
+      if (!S.cellColor[to]) { sfxBad(); showToast('Prima tocca un blocco pieno'); return; }
+      S.handAt = to;
+      cells[to].classList.add('hand-pick');
+      showToast('Ora tocca una casella vuota');
+      return;
+    }
+    var from = S.handAt;
+    cells[from].classList.remove('hand-pick');
+    if (from === to) { S.handAt = -1; return; }
+    if (S.cellColor[to]) {
+      // toccato un altro blocco: cambia la scelta invece di sbagliare
+      S.handAt = to;
+      cells[to].classList.add('hand-pick');
+      showToast('Blocco scelto: ora tocca un buco vuoto');
+      return;
+    }
+
+    var g = S.gen;
+    var color = S.cellColor[from];
+    var hp = S.hp[from];
+    var id = S.cellId[from];
+    var sp = S.spark[from];
+    var jy = S.jolly[from];
+    var bm = S.bomb[from];
+    var an = S.anchor[from];
+
+    S.powers.hand = clampPower(S.powers.hand - 1);
+    S.tot.powers = (S.tot.powers | 0) + 1;
+    saveStore();
+    S.handAt = -1;
+    S.armed = null;
+    S.busy = true;
+    document.body.classList.remove('targeting');
+    renderPowers();
+    sfxPower('hand');
+
+    S.cellColor[from] = 0; S.hp[from] = 0; S.cellId[from] = 0;
+    S.spark[from] = 0; S.jolly[from] = 0; S.bomb[from] = 0; S.anchor[from] = 0;
+    S.cellColor[to] = color; S.hp[to] = hp; S.cellId[to] = id;
+    S.spark[to] = sp; S.jolly[to] = jy; S.bomb[to] = bm; S.anchor[to] = an;
+    reindex();
+    paint();
+    var rr = cells[to].getBoundingClientRect();
+    fx.ring(rr.left + rr.width / 2, rr.top + rr.height / 2, COLORS[color - 1], 120, 460, 0, 6);
+
+    await sleep(160);
+    if (S.gen !== g) return;
+    await settleAnimated();
+    if (S.gen !== g) return;
+    await resolveRows(0);
+    if (S.gen !== g) return;
+
+    S.busy = false;
+    flushSpark();
+    saveGame();
+    ensurePlayable();
   }
 
   async function usePower(kind, r, c) {
     if (!S.powers[kind] || S.over || S.busy) return;
+    if (kind === 'paint') { await usePaint(r, c); return; }
+    if (kind === 'hand') { await useHand(r, c); return; }
+    if (kind === 'hold') { useHold(); return; }
     var g = S.gen;
     var ids = {};
     var any = false;
@@ -4039,6 +4878,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     if (!any) { sfxBad(); showToast('Qui non c \u00e8 niente'); return; }
 
     S.powers[kind] = clampPower(S.powers[kind] - 1);
+    S.tot.powers = (S.tot.powers | 0) + 1;
     saveStore();
     S.armed = null;
     S.busy = true;
@@ -4077,13 +4917,13 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     await resolveRows(0);
     if (S.gen !== g) return;
 
-    // tavola svuotata dal bonus: due righe subito
+    // tavola svuotata dal bonus: momento speciale e due righe subito
     if (boardEmpty()) {
+      perfectClear();
       await addRisingRowAnimated();
       await sleep(90);
       await addRisingRowAnimated();
       if (S.gen !== g) return;
-      showToast('TAVOLA PULITA! +2 righe');
     }
 
     S.busy = false;
@@ -4112,10 +4952,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     S.over = true;
     S.busy = false;
     S.armed = null;
+    S.hold = 0;
     stopClock();
     document.body.classList.remove('targeting');
     renderPowers();
     renderTimer();
+    renderHold();
     sfxOver();
     var timed = reason === 'time' && timedMode();
     var wasDaily = S.mode === 'daily';
@@ -4132,6 +4974,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       dailyWon = S.score >= dcfg.target;
       if (dailyWon && !S.daily.won) {
         S.powers[dcfg.reward] = clampPower(S.powers[dcfg.reward] + 1);
+        S.tot.dailyWon = (S.tot.dailyWon | 0) + 1;
         renderPowers();
       }
       S.daily.won = S.daily.won || dailyWon;
@@ -4153,7 +4996,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     S.tot.score += S.score;
     S.tot.sparks += S.sparksDone;
     S.tot.combo = Math.max(S.tot.combo, S.bestCombo);
+    S.tot.bestLevel = Math.max(S.tot.bestLevel | 0, S.level);
+    S.tot.multi = Math.max(S.tot.multi | 0, S.maxRows | 0);
+    if (!S.tot.modes) S.tot.modes = {};
+    S.tot.modes[S.mode] = 1;
     saveStore();
+    checkMedals();
     var recNow = S[rkey];
     showSheet(
       '<div class="menu-hero small">' + tilesRow() +
@@ -4206,7 +5054,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       if (nodes[i].parentNode) nodes[i].parentNode.removeChild(nodes[i]);
     }
     for (var j = 0; j < cells.length; j++) {
-      cells[j].classList.remove('flying', 'wclear', 'rise', 'lifted', 'target-hint', 'ps');
+      cells[j].classList.remove('flying', 'wclear', 'rise', 'lifted', 'target-hint', 'ps', 'hand-pick');
     }
     var pops = document.querySelectorAll('.pop');
     for (var k = 0; k < pops.length; k++) {
@@ -4216,6 +5064,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   }
 
   function newGame() {
+    // serie di giorni: al primo gioco di oggi cresce e regala bonus
+    if (streakCheck()) {
+      var prize = streakPrize();
+      for (var sp = 0; sp < prize; sp++) awardBonus(randomPW());
+      showToast('SERIE DI ' + S.streak.days + ' GIORNI: +' + prize + ' BONUS');
+    }
     S.gen++;
     S.bars = [];
     S.cellBar.fill(-1);
@@ -4230,6 +5084,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     S.sparksDone = 0;
     S.timeGained = 0;
     S.spark.fill(0);
+    S.jolly.fill(0);
+    S.bomb.fill(0);
+    S.anchor.fill(0);
+    S.hold = 0;
+    S.handAt = -1;
+    S.maxRows = 0;
     S.nextSpark = SPARK_EVERY;
     S.pendingSpark = 0;
     S.over = false;
@@ -4252,6 +5112,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     updateCombo();
     renderPowers();
     renderLevel();
+    renderHold();
     hideSheet();
     startClock();
     renderTimer();
@@ -4717,6 +5578,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       else blk.style.borderRightWidth = '2px';
       blk.style.setProperty('--c', COLORS[bar.color - 1]);
       if (S.spark[idx(bar.row, bar.col + k)]) blk.classList.add('spark');
+      if (S.jolly[idx(bar.row, bar.col + k)]) blk.classList.add('jolly');
+      if (S.bomb[idx(bar.row, bar.col + k)]) blk.classList.add('bomb');
+      if (S.anchor[idx(bar.row, bar.col + k)]) blk.classList.add('anchor');
       el.appendChild(blk);
     }
     el.style.left = base.left + 'px';
@@ -4727,10 +5591,15 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       cells[idx(bar.row, bar.col + j)].classList.add('lifted');
     }
 
-    var left = bar.col;
-    var right = bar.col;
-    while (left > 0 && !S.cellColor[idx(bar.row, left - 1)]) left--;
-    while (right + bar.len < COLS && !S.cellColor[idx(bar.row, right + bar.len)]) right++;
+    // il JOLLY passa sopra gli altri blocchi: arriva ovunque nella riga e
+    // atterra nel primo buco libero che trova
+    var isJolly = S.jolly[idx(bar.row, bar.col)] === 1;
+    var left = isJolly ? 0 : bar.col;
+    var right = isJolly ? COLS - bar.len : bar.col;
+    if (!isJolly) {
+      while (left > 0 && !S.cellColor[idx(bar.row, left - 1)]) left--;
+      while (right + bar.len < COLS && !S.cellColor[idx(bar.row, right + bar.len)]) right++;
+    }
 
     drag = {
       bar: bar,
@@ -4866,6 +5735,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     overlay.classList.add('hidden');
     // si torna in gioco: in ATTACCO l'orologio riparte da qui
     if (S.hasGame && !S.over) startClock();
+    renderHold();
   }
 
   function tilesRow() {
@@ -4906,6 +5776,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   // menu principale: logo a blocchi, record e livello e, se c'e' una partita
   // lasciata a meta', CONTINUA in evidenza
   function showMenu() {
+    clearHandPick();
     var live = S.hasGame && !S.over;
     var head =
       '<div class="menu-hero">' + tilesRow() +
@@ -4949,6 +5820,20 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         '<span class="daily-st">' + mDone + '/3</span>' +
       '</button>';
 
+    // serie di giorni: sette caselle, una per giorno, accese quelle di fila
+    var sDays = S.streak.days | 0;
+    var sDots = '';
+    for (var sd = 0; sd < 7; sd++) {
+      sDots += '<i class="' + (sd < Math.min(7, sDays) ? 'on' : '') + '"></i>';
+    }
+    var streakRow =
+      '<button class="daily-row streak-row" data-act="streak" type="button">' +
+        '<svg class="pi daily-ico" aria-hidden="true"><use href="#i-cal"/></svg>' +
+        '<span class="daily-txt"><b>SERIE: ' + sDays + (sDays === 1 ? ' GIORNO' : ' GIORNI') + '</b>' +
+          '<small>gioca ogni giorno: da 3 in fila +2 bonus, da 7 +3</small></span>' +
+        '<span class="streak-dots">' + sDots + '</span>' +
+      '</button>';
+
     var body = live
       ? '<button class="btn primary big" data-act="resume">' +
           '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
@@ -4959,12 +5844,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
           (S.mode === 'daily' ? '' :
             '<button class="btn half" data-act="mode">MODALIT&Agrave;<small>' + MODES[S.mode].label + '</small></button>') +
         '</div>' +
-        missionRow
+        missionRow + streakRow
       : '<button class="btn primary big" data-act="new">' +
           '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
           '<span class="btn-txt">GIOCA<small>nuova partita</small></span>' +
         '</button>' +
-        modeRow + dailyRow + missionRow;
+        modeRow + dailyRow + missionRow + streakRow;
 
     showSheet(head +
       '<div class="menu-actions">' + body +
@@ -4974,6 +5859,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         '</button>' +
         '<button class="btn half ghost" data-act="vibe">' +
           '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-vibe"/></svg>VIBRA<small>' + (S.vibe ? 'ON' : 'OFF') + '</small>' +
+        '</button>' +
+        '<button class="btn half ghost" data-act="music">' +
+          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-sound"/></svg>MUSICA<small>' + (S.music ? 'ON' : 'OFF') + '</small>' +
         '</button>' +
       '</div>' +
       '<div class="menu-row">' +
@@ -5048,6 +5936,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       (rows
         ? '<div class="hist"><div class="hist-k">ULTIME 10 PARTITE</div>' + rows + '</div>'
         : '<p class="ask">Nessuna partita registrata: gioca la prima.</p>') +
+      '<button class="btn ghost" data-act="medals">MEDAGLIE ' + S.medals.length + '/' + MEDAL_DEFS.length +
+        '<small>traguardi permanenti</small></button>' +
       '<button class="btn ghost" data-act="resetAsk">AZZERA I RECORD<small>classica &middot; attacco &middot; sfida</small></button>' +
       '<button class="btn primary" data-act="menu">TORNA AL MENU</button>',
       'gameover'
@@ -5112,6 +6002,89 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     );
   }
 
+  // medaglie: tutte, con la barra di avanzamento per quelle che mancano
+  function showMedals() {
+    var out = '<h2>MEDAGLIE</h2>' +
+      '<p class="ask">Traguardi permanenti: restano anche azzerando i record.</p><div class="medals">';
+    for (var i = 0; i < MEDAL_DEFS.length; i++) {
+      var m = MEDAL_DEFS[i];
+      var got = S.medals.indexOf(m.id) !== -1;
+      var v = Math.min(medalValue(m), m.g);
+      out += '<div class="medal' + (got ? ' got' : '') + '">' +
+        '<span class="medal-ico">' + (got ? '&#9733;' : '&middot;') + '</span>' +
+        '<span class="medal-txt"><b>' + m.t + '</b><small>' + m.d + '</small></span>' +
+        '<span class="medal-n">' + (got ? 'OK' : v + '/' + m.g) + '</span>' +
+      '</div>';
+    }
+    showSheet(out + '</div>' +
+      '<button class="btn primary" data-act="stats">TORNA ALLE STATISTICHE</button>',
+      'gameover');
+  }
+
+  // serie di giorni: spiegazione e premio di oggi
+  function showStreak() {
+    var n = S.streak.days | 0;
+    var today = S.streak.last === dateKey();
+    showSheet(
+      '<h2>SERIE DI GIORNI</h2>' +
+      '<p class="ask">Gioca almeno una partita al giorno: la serie cresce.<br>' +
+        'Da <b>3 giorni</b> in fila vinci <b>2 bonus</b>, da <b>7</b> ne vinci <b>3</b>.</p>' +
+      '<div class="stats">' +
+        stat('SERIE', n) +
+        stat('OGGI', today ? 'FATTO' : '+1 BONUS') +
+      '</div>' +
+      '<button class="btn primary" data-act="menu">TORNA AL MENU</button>',
+      'gameover');
+  }
+
+  /* tutorial del primo avvio: quattro passi, uno alla volta, al posto del
+     muro di testo. Si vede una volta sola (S.tut) e si puo' saltare. */
+  var TUT_STEPS = [
+    { t: 'TRASCINA UN PEZZO', d: 'Ogni pezzo si sposta <b>solo nella sua riga</b>, in orizzontale. La linea scura segna dove finisce un pezzo e comincia il successivo.' },
+    { t: 'CHIUDI UNA RIGA', d: 'Riempi <b>tutte e otto</b> le caselle di una riga: scoppia, <b>+100</b> e tutto quello che sta sopra scende. Ogni mossa entra una riga nuova dal basso.' },
+    { t: 'BLOCCO SCINTILLA', d: 'Ogni <b>1000 punti</b> arriva un blocco dorato. Quando la sua riga si chiude esplode 3x3; puoi anche farlo saltare con un <b>doppio tocco</b>.' },
+    { t: 'CINQUE BONUS', d: 'In basso ci sono <b>martello, razzo, cambia colore, mano e pausa righe</b>. Se ne guadagna uno a ogni livello, e ognuno si usa toccandolo.' }
+  ];
+  var tutStep = 0;
+
+  function showTut(step) {
+    tutStep = Math.max(0, Math.min(TUT_STEPS.length - 1, step | 0));
+    var s = TUT_STEPS[tutStep];
+    var dots = '';
+    for (var i = 0; i < TUT_STEPS.length; i++) dots += '<i class="' + (i === tutStep ? 'on' : '') + '"></i>';
+    showSheet(
+      '<h2>TUTORIAL</h2>' +
+      '<div class="tut">' +
+        '<div class="tut-n">PASSO ' + (tutStep + 1) + ' DI ' + TUT_STEPS.length + '</div>' +
+        '<div class="tut-t">' + s.t + '</div>' +
+        '<p class="ask">' + s.d + '</p>' +
+      '</div>' +
+      '<div class="tut-dots">' + dots + '</div>' +
+      '<button class="btn primary" data-act="tutNext">' +
+        (tutStep === TUT_STEPS.length - 1 ? 'HO CAPITO' : 'AVANTI') + '</button>' +
+      '<button class="btn ghost" data-act="tutSkip">SALTA IL TUTORIAL</button>',
+      'gameover');
+  }
+
+  function finishTut() {
+    S.tut = true;
+    saveStore();
+    if (S.hasGame && !S.over) hideSheet(); else showMenu();
+  }
+
+  // pausa: un foglio che copre la tavola. L'orologio e' fermo perche' con
+  // l'overlay aperto clockPaused() e' vero.
+  function showPause() {
+    if (!S.hasGame || S.over || S.busy) return;
+    showSheet(
+      '<h2>IN PAUSA</h2>' +
+      '<p class="ask">La partita &egrave; ferma: l&rsquo;orologio non corre.<br>' +
+        MODES[S.mode].label + ' &middot; ' + S.score + ' punti &middot; livello ' + S.level + '</p>' +
+      '<button class="btn primary" data-act="resume">CONTINUA</button>' +
+      '<button class="btn" data-act="menu">MENU</button>',
+      'gameover');
+  }
+
   function showHelp() {
     showSheet(
       '<h2>COME SI GIOCA</h2>' +
@@ -5123,10 +6096,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       '<li>Ogni tua mossa entra <b>una riga intera dal basso</b> e <b>spinge la pila in alto di una riga</b>.</li>' +
       '<li><b>Blocchi di ghiaccio</b> (solo <b>CLASSICA</b>): sopra il colore del pezzo c&rsquo;è un guscio di ghiaccio e servono <b>due colpi</b>. Al primo il ghiaccio si spezza e resta il blocco, al secondo scoppia. In <b>ATTACCO 2:00</b> non ci sono: ogni blocco cade con un colpo solo.</li>' +
       '<li>Riempi una <b>riga intera</b> e scoppia: <b>+100</b>, e tutto quello che sta sopra scende.</li>' +
-      '<li>Se <b>svuoti tutta la tavola</b> arrivano subito <b>due righe</b>.</li>' +
+      '<li><b>TAVOLA PULITA</b>: se svuoti tutte le caselle arrivano <b>+500 punti</b> (e 5 secondi in ATTACCO), poi due righe nuove.</li>' +
       '<li>Ogni <b>1000 punti</b> arriva un <b>BLOCCO SCINTILLA</b>: uno solo, dorato e luccicante. Quando la sua riga si chiude <b>esplode</b> e spazza via i blocchi intorno (3x3). Puoi anche farlo scoppiare quando vuoi con un <b>doppio tocco</b> sul blocco: esplode dove si trova, al posto della mossa.</li>' +
       '<li>Il <b>LIVELLO</b> sale con il <b>punteggio</b> (prima soglia 1200, poi sempre pi\u00f9 in l\u00e0) e non si ferma: fino al <b>sesto livello</b> le righe arrivano pi\u00f9 strette e pi\u00f9 dure, oltre la difficolt\u00e0 resta ferma ma il livello continua a salire.</li>' +
-      '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>: <b>MARTELLO</b> (toglie un pezzo) o <b>RAZZO</b> (toglie tutta la riga). La <b>BOMBA</b> non c\u2019\u00e8 pi\u00f9: al suo posto arriva il blocco scintilla.</li>' +
+      '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>, scelto tra cinque: <b>MARTELLO</b> (toglie un pezzo), <b>RAZZO</b> (toglie tutta la riga), <b>CAMBIA COLORE</b> (fonde un pezzo con il vicino), <b>MANO</b> (sposta un blocco in un buco) e <b>PAUSA RIGHE</b> (tre turni senza salita).</li>' +
+      '<li><b>BLOCCHI SPECIALI</b> nelle righe nuove: <b>JOLLY</b> (arcobaleno, passa sopra gli altri e riempie un buco), <b>BOMBA</b> (esplode 3x3 quando la riga si chiude) e <b>ANCORA</b> (non cade mai, lascia il buco).</li>' +
+      '<li><b>SERIE E MEDAGLIE</b>: giocare ogni giorno fa crescere la serie e regala bonus; le medaglie restano per sempre, anche azzerando i record.</li>' +
       '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio; la <b>SFIDA DEL GIORNO</b> segue le regole di ATTACCO ma ha un tentativo al giorno. I record sono separati.</li>' +
       '<li><b>MISSIONI DEL GIORNO</b>: tre traguardi che restano uguali fino a mezzanotte (righe da chiudere, combo, punti in una partita, scintille...). Ognuno mette subito <b>+1 MARTELLO o RAZZO</b> nel portachiavi: si controllano dal menu, nella riga <b>MISSIONI DEL GIORNO</b>.</li>' +
       '<li>Mentre giochi, sotto il punteggio c&rsquo;&egrave; una riga che dice <b>quanto manca al record</b>; quando lo superi diventa <b>RECORD BATTUTO</b> e parte il banner.</li>' +
@@ -5160,6 +6135,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
 
   function handleAct(act) {
     if (act === 'resume') { hideSheet(); ensurePlayable(); return; }
+    if (act === 'pause') { showPause(); return; }
     if (act === 'daily') {
       if (S.hasGame && !S.over) { showToast('Prima finisci la partita in corso'); return; }
       startDaily();
@@ -5174,6 +6150,15 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     if (act === 'newYes') { newGame(); return; }
     if (act === 'help') { showHelp(); return; }
     if (act === 'stats') { showStats(); return; }
+    if (act === 'medals') { showMedals(); return; }
+    if (act === 'streak') { showStreak(); return; }
+    if (act === 'tutNext') {
+      if (tutStep >= TUT_STEPS.length - 1) { finishTut(); return; }
+      showTut(tutStep + 1);
+      return;
+    }
+    if (act === 'tutSkip') { finishTut(); return; }
+    if (act === 'music') { musicSet(!S.music); showMenu(); return; }
     if (act === 'resetAsk') { showResetConfirm(); return; }
     if (act === 'resetYes') { resetRecords(); return; }
     if (act === 'missions') { showMissions(); return; }
@@ -5209,6 +6194,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   });
 
   $('btnMenu').addEventListener('click', function () { showMenu(); });
+  if (pauseBtn) pauseBtn.addEventListener('click', showPause);
 
   powerEls.forEach(function (el) {
     el.addEventListener('click', function () { arm(el.dataset.pw); });
@@ -5232,15 +6218,24 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     return true;
   };
 
-  // uscendo dall'app (o cambiando schermata) lo stato si salva comunque
+  // uscendo dall'app (o cambiando schermata) lo stato si salva comunque.
+  // La musica si ferma quando l'app va in fondo e riparte al ritorno.
   window.addEventListener('pagehide', saveGame);
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) saveGame();
+    if (document.hidden) {
+      saveGame();
+      musicStop();
+    } else if (S.music && musicBooted) {
+      musicStart();
+    }
   });
+  // i browser bloccano l'audio prima di un tocco: si parte al primo tocco
+  document.addEventListener('pointerdown', bootMusic, { passive: true });
 
   loadStore();
   var restored = loadGame();
   updateBest();
+  renderHold();
   if (!restored) {
     paint();
     renderTimer();
@@ -5250,6 +6245,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     renderLevel();
   }
   showMenu();
+  if (!S.tut) showTut(0);
 
   // hook di debug (solo con #test nell'URL, utile per i test automatici)
   if (location.hash === '#test') {
@@ -5270,6 +6266,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       riseAnimated: addRisingRowAnimated,
       gravity: settleAll,
       drop: dropPiece,
+      commitMove: commitMove,
       resolve: resolveRows,
       fullRows: fullRows,
       commit: commitMove,
@@ -5286,6 +6283,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       flushSpark: flushSpark,
       nextLevelAt: nextLevelAt,
       grantBonus: grantBonus,
+      awardBonus: awardBonus,
+      renderPowers: renderPowers,
+      renderHold: renderHold,
+      usePower: usePower,
       gameOver: gameOver,
       detonateSpark: detonateSpark,
       tapSpark: tapSpark,
@@ -5298,6 +6299,20 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       missionsToday: missionsToday,
       showMissions: showMissions,
       showStats: showStats,
+      showMedals: showMedals,
+      showStreak: showStreak,
+      showPause: showPause,
+      showTut: showTut,
+      MEDALS: MEDAL_DEFS,
+      checkMedals: checkMedals,
+      streakCheck: streakCheck,
+      useHold: useHold,
+      usePaint: usePaint,
+      useHand: useHand,
+      perfectClear: perfectClear,
+      markSpecial: markSpecial,
+      musicSet: musicSet,
+      musicOn: function () { return !!MUS.timer; },
       showResetConfirm: showResetConfirm,
       resetRecords: resetRecords,
       renderGoal: renderGoal,

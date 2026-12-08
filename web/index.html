@@ -46,6 +46,21 @@
     <symbol id="i-help" viewBox="0 0 16 16">
       <path d="M5 2h6v2H5zM4 4h2v2H4zM10 4h2v3h-2zM8 7h3v2H8zM7 9h2v2H7zM7 12h2v2H7z"/>
     </symbol>
+    <symbol id="i-paint" viewBox="0 0 16 16">
+      <path d="M9 1h6v2H9zM9 3h2v2H9zM8 5h3v2H8zM7 7h2v2H7zM5 9h3v2H5zM4 11h2v2H4zM3 13h3v2H3z"/>
+    </symbol>
+    <symbol id="i-hand" viewBox="0 0 16 16">
+      <path d="M6 1h2v7h1V3h2v5h1V4h2v8h-2v3H6v-2H4V9h1V6h1z"/>
+    </symbol>
+    <symbol id="i-hold" viewBox="0 0 16 16">
+      <path d="M3 2h2v8H3zM11 2h2v8h-2zM3 11h10v2H3zM7 12h2v3H7z"/>
+    </symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16">
+      <path d="M4 2h3v12H4zM9 2h3v12H9z"/>
+    </symbol>
+    <symbol id="i-medal" viewBox="0 0 16 16">
+      <path d="M7 1h2v2H7zM5 3h6v2H5zM3 5h10v2H3zM4 7h8v2H4zM5 9h6v2H5zM6 11h4v2H6zM7 13h2v2H7z"/>
+    </symbol>
   </svg>
 
   <div id="app">
@@ -54,6 +69,7 @@
         <span class="hud-rec"><svg class="pi ico-trophy" aria-hidden="true"><use href="#i-trophy"/></svg><span id="best">0</span></span>
         <i id="levelTag" class="lv-tag">LV 1</i>
         <i id="timerTag" class="lv-tag timer" hidden>2:00</i>
+        <i id="holdTag" class="lv-tag hold" hidden>PAUSA 3</i>
       </div>
       <div class="hud-score-wrap">
         <span class="hud-score-k">PUNTI</span>
@@ -61,9 +77,14 @@
         <div id="goalTag" class="goal-tag" hidden></div>
         <div id="comboTag" class="combo-tag">COMBO</div>
       </div>
-      <button id="btnMenu" class="icon-btn" type="button" aria-label="Menu">
-        <svg class="pi" aria-hidden="true"><use href="#i-gear"/></svg>
-      </button>
+      <div class="hud-btns">
+        <button id="btnPause" class="icon-btn" type="button" aria-label="Pausa" hidden>
+          <svg class="pi" aria-hidden="true"><use href="#i-pause"/></svg>
+        </button>
+        <button id="btnMenu" class="icon-btn" type="button" aria-label="Menu">
+          <svg class="pi" aria-hidden="true"><use href="#i-gear"/></svg>
+        </button>
+      </div>
     </header>
 
     <div id="stage">
@@ -73,11 +94,20 @@
         </div>
 
         <div class="powers">
-          <button class="pw" data-pw="hammer" type="button">
-            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-hammer"/></svg></span><span class="pw-name">MARTELLO</span><i class="pw-n">0</i>
+          <button class="pw" data-pw="hammer" type="button" aria-label="Martello: toglie un pezzo">
+            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-hammer"/></svg></span><i class="pw-n">0</i>
           </button>
-          <button class="pw" data-pw="rocket" type="button">
-            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-rocket"/></svg></span><span class="pw-name">RAZZO</span><i class="pw-n">0</i>
+          <button class="pw" data-pw="rocket" type="button" aria-label="Razzo: toglie una riga">
+            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-rocket"/></svg></span><i class="pw-n">0</i>
+          </button>
+          <button class="pw" data-pw="paint" type="button" aria-label="Cambia colore: unisce un pezzo al vicino">
+            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-paint"/></svg></span><i class="pw-n">0</i>
+          </button>
+          <button class="pw" data-pw="hand" type="button" aria-label="Mano: sposta un blocco in un buco">
+            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-hand"/></svg></span><i class="pw-n">0</i>
+          </button>
+          <button class="pw" data-pw="hold" type="button" aria-label="Pausa righe: tre turni senza salita">
+            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-hold"/></svg></span><i class="pw-n">0</i>
           </button>
         </div>
       </div>
