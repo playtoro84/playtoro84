@@ -389,7 +389,9 @@
     sparkTip: false,           // suggerimento "doppio tocco" gia' mostrato
     armed: null,
     sound: true,
+    vol: 0.8,                 // volume degli effetti (0..1)
     music: true,              // musica generata (interruttore a parte dai suoni)
+    mvol: 0.7,                // volume della musica (0..1)
     vibe: true,               // vibrazione quando esplode una riga
     over: false,
     busy: false,
@@ -411,6 +413,8 @@
       if (o && typeof o.bestDaily === 'number') S.bestDaily = o.bestDaily;
       if (o && (o.mode === 'attack' || o.mode === 'classic')) S.mode = o.mode;
       if (o && typeof o.sound === 'boolean') S.sound = o.sound;
+      if (o && typeof o.vol === 'number') S.vol = Math.max(0, Math.min(1, o.vol));
+      if (o && typeof o.mvol === 'number') S.mvol = Math.max(0, Math.min(1, o.mvol));
       if (o && typeof o.vibe === 'boolean') S.vibe = o.vibe;
       if (o && typeof o.sparkTip === 'boolean') S.sparkTip = o.sparkTip;
       if (o && o.bank) {
@@ -476,6 +480,8 @@
         bestAttack: S.bestAttack,
         bestDaily: S.bestDaily,
         sound: S.sound,
+        vol: S.vol,
+        mvol: S.mvol,
         vibe: S.vibe,
         sparkTip: S.sparkTip,
         music: S.music,
@@ -630,7 +636,8 @@
         comp.attack.value = 0.003;
         comp.release.value = 0.2;
         master = AC.createGain();
-        master.gain.value = 0.85;
+        // il volume scelto nelle IMPOSTAZIONI vale per tutti gli effetti
+        master.gain.value = Math.max(0, Math.min(1, S.vol == null ? 0.8 : S.vol));
         master.connect(comp);
         comp.connect(AC.destination);
         verb = AC.createConvolver();
@@ -921,6 +928,7 @@
   // di byte. Ha un volume suo e un interruttore suo (MUSICA), indipendente
   // dai suoni: chi vuole silenzio totale spegne entrambi.
   var MUS = { timer: 0, step: 0, at: 0, gain: null };
+  var MUS_BUS = 0.7;                          // guadagno massimo della musica
   var MUS_STEP = 0.142;                       // ottavi, circa 105 BPM
   var MUS_LEAD = [0, 2, 4, 2, 4, 6, 4, 2, 0, 2, 4, 6, 7, 6, 4, 2];
   var MUS_BASS = [0, 0, 3, 3, 4, 4, 2, 2];
@@ -986,7 +994,7 @@
       MUS.gain.connect(master || ac.destination);
     }
     MUS.gain.gain.cancelScheduledValues(ac.currentTime);
-    MUS.gain.gain.linearRampToValueAtTime(0.5, ac.currentTime + 1.2);
+    MUS.gain.gain.linearRampToValueAtTime(MUS_BUS * Math.max(0, Math.min(1, S.mvol)), ac.currentTime + 1.2);
     if (MUS.timer) return;
     MUS.step = 0;
     MUS.at = ac.currentTime + 0.08;
@@ -1008,6 +1016,25 @@
     S.music = !!on;
     saveStore();
     if (S.music) musicStart(); else musicStop();
+  }
+
+  // volume degli effetti: vale subito, anche a suoni accesi da un pezzo
+  function applySfxVol() {
+    var v = Math.max(0, Math.min(1, S.vol));
+    if (!master) return;
+    try { master.gain.value = v; } catch (e) { /* ignora */ }
+  }
+
+  // volume della musica: il bus viene riportato al nuovo valore senza farlo
+  // ripartire da capo
+  function applyMusicVol() {
+    var ac = audioRaw();
+    if (!ac || !MUS.gain) return;
+    try {
+      MUS.gain.gain.cancelScheduledValues(ac.currentTime);
+      MUS.gain.gain.linearRampToValueAtTime(
+        MUS_BUS * Math.max(0, Math.min(1, S.mvol)), ac.currentTime + 0.15);
+    } catch (e) { /* ignora */ }
   }
 
   // la musica parte al primo tocco (i browser bloccano l'audio automatico)
@@ -3651,20 +3678,12 @@
     showSheet(head +
       '<div class="menu-actions">' + body +
       '<div class="menu-row">' +
-        '<button class="btn half ghost" data-act="sound">' +
-          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-' + (S.sound ? 'sound' : 'mute') + '"/></svg>SUONI<small>' + (S.sound ? 'ON' : 'OFF') + '</small>' +
+        '<button class="btn half ghost" data-act="settings">' +
+          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-gear"/></svg>IMPOSTAZIONI<small>volumi e opzioni</small>' +
         '</button>' +
-        '<button class="btn half ghost" data-act="vibe">' +
-          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-vibe"/></svg>VIBRA<small>' + (S.vibe ? 'ON' : 'OFF') + '</small>' +
-        '</button>' +
-        '<button class="btn half ghost" data-act="music">' +
-          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-sound"/></svg>MUSICA<small>' + (S.music ? 'ON' : 'OFF') + '</small>' +
-        '</button>' +
-      '</div>' +
-      '<div class="menu-row">' +
         '<button class="btn half ghost" data-act="stats">STATISTICHE<small>numeri e storico</small></button>' +
-        '<button class="btn half ghost" data-act="help">COME SI GIOCA<small>regole</small></button>' +
       '</div>' +
+      '<button class="btn ghost" data-act="help">COME SI GIOCA<small>regole e blocchi</small></button>' +
       '</div>' +
       '<div class="foot">v' + APP_VER + ' &middot; blocchi scintilla</div>', 'menu');
   }
@@ -3834,6 +3853,36 @@
       'gameover');
   }
 
+  /* ---------------- impostazioni ---------------- */
+  function pct(v) { return Math.round(Math.max(0, Math.min(1, v)) * 100); }
+
+  // pannello unico: suoni, musica e vibrazione, con i due volumi separati
+  function showSettings() {
+    var vs = pct(S.vol), vm = pct(S.mvol);
+    showSheet(
+      '<h2>IMPOSTAZIONI</h2>' +
+      '<button class="set-row" data-act="sound">' +
+        '<span class="set-txt"><b>SUONI</b><small>scoppi, livelli, bonus</small></span>' +
+        '<span class="set-st' + (S.sound ? ' on' : '') + '">' + (S.sound ? 'ON' : 'OFF') + '</span>' +
+      '</button>' +
+      '<label class="vol-row"><span class="vol-k">VOLUME SUONI</span>' +
+        '<input class="vol" type="range" min="0" max="100" step="5" data-vol="sfx" value="' + vs + '">' +
+        '<span class="vol-n">' + vs + '%</span></label>' +
+      '<button class="set-row" data-act="music">' +
+        '<span class="set-txt"><b>MUSICA</b><small>sottofondo generato</small></span>' +
+        '<span class="set-st' + (S.music ? ' on' : '') + '">' + (S.music ? 'ON' : 'OFF') + '</span>' +
+      '</button>' +
+      '<label class="vol-row"><span class="vol-k">VOLUME MUSICA</span>' +
+        '<input class="vol" type="range" min="0" max="100" step="5" data-vol="music" value="' + vm + '">' +
+        '<span class="vol-n">' + vm + '%</span></label>' +
+      '<button class="set-row" data-act="vibe">' +
+        '<span class="set-txt"><b>VIBRA</b><small>solo quando salta una riga</small></span>' +
+        '<span class="set-st' + (S.vibe ? ' on' : '') + '">' + (S.vibe ? 'ON' : 'OFF') + '</span>' +
+      '</button>' +
+      '<button class="btn primary" data-act="menu">TORNA AL MENU</button>',
+      'gameover');
+  }
+
   // pausa: un foglio che copre la tavola. L'orologio e' fermo perche' con
   // l'overlay aperto clockPaused() e' vero.
   function showPause() {
@@ -3914,7 +3963,7 @@
     if (act === 'stats') { showStats(); return; }
     if (act === 'medals') { showMedals(); return; }
     if (act === 'streak') { showStreak(); return; }
-    if (act === 'music') { musicSet(!S.music); showMenu(); return; }
+    if (act === 'music') { musicSet(!S.music); showSettings(); return; }
     if (act === 'resetAsk') { showResetConfirm(); return; }
     if (act === 'resetYes') { resetRecords(); return; }
     if (act === 'missions') { showMissions(); return; }
@@ -3925,11 +3974,12 @@
     }
     if (act === 'modeYes') { switchMode(); return; }
     if (act === 'back' || act === 'menu') { showMenu(); return; }
+    if (act === 'settings') { showSettings(); return; }
     if (act === 'sound') {
       S.sound = !S.sound;
       saveStore();
       if (S.sound) beep(660, 0.08, 'triangle', 0.05);
-      showMenu();
+      showSettings();
       return;
     }
     if (act === 'vibe') {
@@ -3937,11 +3987,30 @@
       saveStore();
       // conferma: vibra solo quando la si accende
       if (S.vibe) buzz(45);
-      showMenu();
+      showSettings();
       return;
     }
     if (act === 'close') { if (!S.over) hideSheet(); }
   }
+
+  // i due cursori delle impostazioni: si muovono dal vivo e il valore resta
+  // scritto accanto; a fine corsa un suono (o la musica) fa da anteprima
+  sheet.addEventListener('input', function (e) {
+    var el = e.target;
+    if (!el || el.type !== 'range' || !el.dataset.vol) return;
+    var v = Math.max(0, Math.min(1, (Number(el.value) || 0) / 100));
+    if (el.dataset.vol === 'sfx') { S.vol = v; applySfxVol(); }
+    else { S.mvol = v; applyMusicVol(); }
+    var n = el.parentNode ? el.parentNode.querySelector('.vol-n') : null;
+    if (n) n.textContent = Math.round(v * 100) + '%';
+    saveStore();
+  });
+  sheet.addEventListener('change', function (e) {
+    var el = e.target;
+    if (!el || el.type !== 'range' || !el.dataset.vol) return;
+    if (el.dataset.vol === 'sfx') beep(680, 0.09, 'triangle', 0.05);
+    else if (S.music) musicStart();
+  });
 
   overlay.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('[data-act]') : null;
@@ -4057,6 +4126,7 @@
       showMedals: showMedals,
       showStreak: showStreak,
       showPause: showPause,
+      showSettings: showSettings,
       MEDALS: MEDAL_DEFS,
       checkMedals: checkMedals,
       streakCheck: streakCheck,
@@ -4067,6 +4137,7 @@
       musicSet: musicSet,
       musicOn: function () { return !!MUS.timer; },
       musicGain: function () { return MUS.gain ? MUS.gain.gain.value : 0; },
+      sfxGain: function () { return master ? master.gain.value : 0; },
       showResetConfirm: showResetConfirm,
       resetRecords: resetRecords,
       renderGoal: renderGoal,
