@@ -1,4 +1,4 @@
-<!-- Pixel Rows 1.47 - versione HTML autonoma (CSS e JS dentro il file).
+<!-- Pixel Rows 1.48 - versione HTML autonoma (CSS e JS dentro il file).
      Stesso gioco dell'APK: apri questo file in Safari su iPhone/iPad
      oppure condividilo per mail/AirDrop. Nessuna connessione richiesta. -->
 <!DOCTYPE html>
@@ -7,7 +7,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#f7f3ea" />
-<meta name="app-version" content="1.47" />
+<meta name="app-version" content="1.48" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Pixel Rows</title>
@@ -5058,9 +5058,43 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       (rows
         ? '<div class="hist"><div class="hist-k">ULTIME 10 PARTITE</div>' + rows + '</div>'
         : '<p class="ask">Nessuna partita registrata: gioca la prima.</p>') +
+      '<button class="btn ghost" data-act="resetAsk">AZZERA I RECORD<small>classica &middot; attacco &middot; sfida</small></button>' +
       '<button class="btn primary" data-act="menu">TORNA AL MENU</button>',
       'gameover'
     );
+  }
+
+  // azzerare i record: prima si chiede, perche' non si torna indietro
+  function showResetConfirm() {
+    showSheet(
+      '<h2>AZZERARE I RECORD?</h2>' +
+      '<p class="ask">Spariscono i primati delle tre modalit&agrave;:<br>' +
+        '<b>CLASSICA</b> ' + S.best + ' &middot; <b>ATTACCO</b> ' + S.bestAttack +
+        ' &middot; <b>SFIDA</b> ' + S.bestDaily + '</p>' +
+      '<p class="ask">Partite, statistiche e portachiavi <b>restano</b>.<br>' +
+        'I record azzerati <b>non si recuperano</b>.</p>' +
+      '<button class="btn danger" data-act="resetYes">SI, AZZERA I RECORD</button>' +
+      '<button class="btn" data-act="stats">ANNULLA</button>',
+      'gameover'
+    );
+  }
+
+  // solo i tre record (e il badge "record battuto" della partita in corso):
+  // partite giocate, statistiche e portachiavi restano come sono
+  function resetRecords() {
+    S.best = 0;
+    S.bestAttack = 0;
+    S.bestDaily = 0;
+    S.beatRecord = false;
+    S.prevRecord = 0;
+    saveStore();
+    // la partita salvata si porta dietro i record: va riscritta, altrimenti
+    // riaprendo l'app loadGame() rimetterebbe il vecchio primato
+    if (S.hasGame && !S.over) saveGame();
+    updateBest();
+    updateScore();
+    showToast('RECORD AZZERATI');
+    showStats();
   }
 
   // missioni del giorno: tre traguardi, con premio e avanzamento
@@ -5106,6 +5140,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio; la <b>SFIDA DEL GIORNO</b> segue le regole di ATTACCO ma ha un tentativo al giorno. I record sono separati.</li>' +
       '<li><b>MISSIONI DEL GIORNO</b>: tre traguardi che restano uguali fino a mezzanotte (righe da chiudere, combo, punti in una partita, scintille...). Ognuno mette subito <b>+1 MARTELLO o RAZZO</b> nel portachiavi: si controllano dal menu, nella riga <b>MISSIONI DEL GIORNO</b>.</li>' +
       '<li>Mentre giochi, sotto il punteggio c&rsquo;&egrave; una riga che dice <b>quanto manca al record</b>; quando lo superi diventa <b>RECORD BATTUTO</b> e parte il banner.</li>' +
+      '<li>I <b>RECORD</b> si possono azzerare da <b>STATISTICHE</b> &rarr; <b>AZZERA I RECORD</b>: chiede conferma e cancella solo i primati delle tre modalit&agrave;, non le partite giocate.</li>' +
       '<li><b>SFIDA DEL GIORNO</b>: un tentativo al giorno, stesso regolamento di ATTACCO. Raggiungi l&rsquo;obiettivo di punti e vinci <b>+1 MARTELLO o RAZZO</b>: resta nel portachiavi e lo ritrovi nelle partite successive (fino a 9 per tipo).</li>' +
       '<li><b>TEMPO IN ATTACCO</b>: ogni riga chiusa restituisce secondi. <b>Una riga +2s</b>, <b>doppia +5s</b>, <b>tripla +8s</b>, <b>quadrupla +11s</b>, <b>cinque o pi\u00f9 +14s</b> (si ferma a 9:59). Le chiusure a catena danno il bonus a ogni giro.</li>' +
       '<li>Pi\u00f9 righe insieme o a catena = <b>combo</b> fino a x4.</li>' +
@@ -5149,6 +5184,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     if (act === 'newYes') { newGame(); return; }
     if (act === 'help') { showHelp(); return; }
     if (act === 'stats') { showStats(); return; }
+    if (act === 'resetAsk') { showResetConfirm(); return; }
+    if (act === 'resetYes') { resetRecords(); return; }
     if (act === 'missions') { showMissions(); return; }
     if (act === 'mode') {
       if (S.hasGame && !S.over) { showModeConfirm(); return; }
@@ -5271,6 +5308,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       missionsToday: missionsToday,
       showMissions: showMissions,
       showStats: showStats,
+      showResetConfirm: showResetConfirm,
+      resetRecords: resetRecords,
       renderGoal: renderGoal,
       histBlock: histBlock,
       recKey: recKey,
