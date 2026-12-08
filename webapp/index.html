@@ -1,4 +1,4 @@
-<!-- Pixel Rows 1.49 - versione HTML autonoma (CSS e JS dentro il file).
+<!-- Pixel Rows 1.50 - versione HTML autonoma (CSS e JS dentro il file).
      Stesso gioco dell'APK: apri questo file in Safari su iPhone/iPad
      oppure condividilo per mail/AirDrop. Nessuna connessione richiesta. -->
 <!DOCTYPE html>
@@ -7,7 +7,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#f7f3ea" />
-<meta name="app-version" content="1.49" />
+<meta name="app-version" content="1.50" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Pixel Rows</title>
@@ -1731,7 +1731,7 @@ body.targeting .cell {
   border-left: 1px solid rgba(192, 150, 99, 0.55);
 }
 
-/* ---------- 1.48: pausa, cinque bonus, serie, medaglie, tutorial ---------- */
+/* ---------- 1.49: pausa, bonus, serie, medaglie, tutorial ---------- */
 
 .hud-btns {
   display: flex;
@@ -1749,10 +1749,10 @@ body.targeting .cell {
   box-shadow: inset 0 0 0 1px rgba(40, 130, 90, 0.35);
 }
 
-/* cinque bonus in una riga sola: solo icona e quantita', il nome lo dice il
+/* quattro bonus in una riga sola: solo icona e quantita', il nome lo dice il
    messaggio quando li tocchi */
 .powers {
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 5px;
 }
 
@@ -1788,39 +1788,6 @@ body.targeting .cell {
 @keyframes jollyRoll {
   0% { filter: hue-rotate(0deg); }
   100% { filter: hue-rotate(360deg); }
-}
-
-.cell.bomb .cb {
-  background-color: #34343c;
-  background-image:
-    radial-gradient(circle at 50% 52%, #ffc46b 0 18%, #ff7a3d 19% 30%, rgba(0, 0, 0, 0) 31%),
-    linear-gradient(180deg, #55555f 0%, #2c2c34 100%);
-  box-shadow:
-    inset 2px 2px 0 rgba(255, 255, 255, 0.2),
-    inset -2px -2px 0 rgba(0, 0, 0, 0.4),
-    0 0 0 1px rgba(20, 20, 24, 0.5);
-}
-
-.cell.anchor .cb {
-  background-color: #6e6e78;
-  background-image: linear-gradient(180deg, #8d8d97 0%, #5b5b64 100%);
-  box-shadow:
-    inset 2px 2px 0 rgba(255, 255, 255, 0.28),
-    inset -2px -2px 0 rgba(0, 0, 0, 0.3),
-    0 0 0 1px rgba(40, 40, 48, 0.45);
-}
-
-.cell.anchor .cb::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  margin: -4px 0 0 -4px;
-  border: 2px solid #f7f5ec;
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
 }
 
 .cell.hand-pick .cb {
@@ -1985,9 +1952,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     <symbol id="i-help" viewBox="0 0 16 16">
       <path d="M5 2h6v2H5zM4 4h2v2H4zM10 4h2v3h-2zM8 7h3v2H8zM7 9h2v2H7zM7 12h2v2H7z"/>
     </symbol>
-    <symbol id="i-paint" viewBox="0 0 16 16">
-      <path d="M9 1h6v2H9zM9 3h2v2H9zM8 5h3v2H8zM7 7h2v2H7zM5 9h3v2H5zM4 11h2v2H4zM3 13h3v2H3z"/>
-    </symbol>
     <symbol id="i-hand" viewBox="0 0 16 16">
       <path d="M6 1h2v7h1V3h2v5h1V4h2v8h-2v3H6v-2H4V9h1V6h1z"/>
     </symbol>
@@ -2038,9 +2002,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
           </button>
           <button class="pw" data-pw="rocket" type="button" aria-label="Razzo: toglie una riga">
             <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-rocket"/></svg></span><i class="pw-n">0</i>
-          </button>
-          <button class="pw" data-pw="paint" type="button" aria-label="Cambia colore: unisce un pezzo al vicino">
-            <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-paint"/></svg></span><i class="pw-n">0</i>
           </button>
           <button class="pw" data-pw="hand" type="button" aria-label="Mano: sposta un blocco in un buco">
             <span class="pw-ico"><svg class="pi" aria-hidden="true"><use href="#i-hand"/></svg></span><i class="pw-n">0</i>
@@ -2154,21 +2115,17 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   })();
 
   var LINE_SCORE = [0, 100, 250, 500, 800, 1200];
-  // bonus che si guadagnano a ogni livello (la bomba non c'e' piu': al suo
-  // posto c'e' il blocco scintilla che arriva ogni 1000 punti)
+  // bonus che si guadagnano a ogni livello
   var PW_LABEL = {
-    hammer: 'MARTELLO', rocket: 'RAZZO', paint: 'CAMBIA COLORE',
-    hand: 'MANO', hold: 'PAUSA RIGHE'
+    hammer: 'MARTELLO', rocket: 'RAZZO', hand: 'MANO', hold: 'PAUSA RIGHE'
   };
-  var PW_KEYS = ['hammer', 'rocket', 'paint', 'hand', 'hold'];
+  var PW_KEYS = ['hammer', 'rocket', 'hand', 'hold'];
 
-  // blocchi speciali che arrivano dentro le righe nuove (uno ogni tanto):
-  // JOLLY    = blocco arcobaleno, si trascina attraverso gli altri blocchi
-  //            e riempie un buco qualsiasi della sua riga
-  // BOMBA    = quando la sua riga si chiude esplode 3x3
-  // ANCORA   = non cade mai: resta appeso e lascia un buco
+  // blocco speciale che arriva dentro le righe nuove (uno ogni tanto):
+  // JOLLY = arcobaleno, si trascina attraverso gli altri blocchi e riempie
+  // un buco qualsiasi della sua riga
   var SPECIAL_CHANCE = 0.26;
-  var SPECIAL_KINDS = ['jolly', 'bomb', 'anchor'];
+  var SPECIAL_KINDS = ['jolly'];
 
   // PAUSA RIGHE: per quanti turni la pila non sale
   var HOLD_TURNS = 3;
@@ -2424,8 +2381,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     hp: new Uint8Array(ROWS * COLS),     // 2 = blocco duro (due colpi), 1 = normale
     spark: new Uint8Array(ROWS * COLS),  // 1 = blocco scintilla (esplode)
     jolly: new Uint8Array(ROWS * COLS),  // blocco arcobaleno: passa sopra gli altri
-    bomb: new Uint8Array(ROWS * COLS),   // esplode 3x3 quando la riga si chiude
-    anchor: new Uint8Array(ROWS * COLS), // non cade mai, resta appeso
     nextSpark: SPARK_EVERY,              // punteggio del prossimo blocco scintilla
     pendingSpark: 0,                     // scintille guadagnate, in attesa di entrare
     mode: 'classic',            // 'classic' oppure 'attack'
@@ -2442,7 +2397,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     timeGained: 0,              // millisecondi regalati dai bonus tempo in ATTACCO
     beatRecord: false,          // questa partita ha gia' superato il record
     prevRecord: 0,              // il record com'era prima di essere superato
-    powers: { hammer: 0, rocket: 0, paint: 0, hand: 0, hold: 0 }, // portachiavi: dura anche tra partite
+    powers: { hammer: 0, rocket: 0, hand: 0, hold: 0 }, // portachiavi: dura anche tra partite
     hold: 0,                    // turni in cui la pila non sale (PAUSA RIGHE)
     handAt: -1,                 // blocco scelto con la MANO, in attesa della casella
     daily: { date: '', played: false, won: false },
@@ -2578,14 +2533,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     if (!S.hasGame || S.over) return;
     try {
       localStorage.setItem(GAME_KEY, JSON.stringify({
-        v: 6,
+        v: 7,
         cellColor: Array.prototype.slice.call(S.cellColor),
         cellId: Array.prototype.slice.call(S.cellId),
         hp: Array.prototype.slice.call(S.hp),
         spark: Array.prototype.slice.call(S.spark),
         jolly: Array.prototype.slice.call(S.jolly),
-        bomb: Array.prototype.slice.call(S.bomb),
-        anchor: Array.prototype.slice.call(S.anchor),
         hold: S.hold,
         maxRows: S.maxRows,
         nextSpark: S.nextSpark,
@@ -2620,7 +2573,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       var raw = localStorage.getItem(GAME_KEY);
       if (!raw) return false;
       var o = JSON.parse(raw);
-      if (!o || !(o.v >= 1 && o.v <= 6)) return false;
+      if (!o || !(o.v >= 1 && o.v <= 7)) return false;
       if (!o.cellColor || o.cellColor.length !== ROWS * COLS) return false;
       if (!o.cellId || o.cellId.length !== ROWS * COLS) return false;
       if (!o.hp || o.hp.length !== ROWS * COLS) return false;
@@ -2630,11 +2583,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       S.spark.fill(0);
       if (o.spark && o.spark.length === ROWS * COLS) S.spark.set(o.spark);
       S.jolly.fill(0);
-      S.bomb.fill(0);
-      S.anchor.fill(0);
       if (o.jolly && o.jolly.length === ROWS * COLS) S.jolly.set(o.jolly);
-      if (o.bomb && o.bomb.length === ROWS * COLS) S.bomb.set(o.bomb);
-      if (o.anchor && o.anchor.length === ROWS * COLS) S.anchor.set(o.anchor);
       S.hold = Math.max(0, o.hold | 0);
       S.maxRows = Math.max(0, o.maxRows | 0);
       S.pendingSpark = Math.max(0, o.pendingSpark | 0);
@@ -2956,13 +2905,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
 
   // bonus usato: ognuno ha il suo carattere
   function sfxPower(kind) {
-    if (kind === 'paint') {
-      for (var q = 0; q < 6; q++) {
-        voice({ f: SCALE[6 + (q % 4)] * 1.02, dur: 0.18, type: 'sine', vol: 0.03, when: q * 0.035, wet: 0.4 });
-      }
-      noise({ dur: 0.22, vol: 0.04, filter: 'highpass', cut: 3200, wet: 0.3 });
-      return;
-    }
     if (kind === 'hand') {
       noise({ dur: 0.16, vol: 0.05, filter: 'bandpass', cut: 900, cut2: 2600, q: 1.6 });
       voice({ f: 320, f2: 640, dur: 0.2, type: 'triangle', vol: 0.04, wet: 0.2 });
@@ -3153,11 +3095,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         c.classList.toggle('hard', S.hp[i] === 2);
         c.classList.toggle('spark', S.spark[i] === 1);
         c.classList.toggle('jolly', S.jolly[i] === 1);
-        c.classList.toggle('bomb', S.bomb[i] === 1);
-        c.classList.toggle('anchor', S.anchor[i] === 1);
         c.style.setProperty('--c', COLORS[v - 1]);
       } else {
-        c.classList.remove('filled', 'hard', 'spark', 'jolly', 'bomb', 'anchor');
+        c.classList.remove('filled', 'hard', 'spark', 'jolly');
       }
     }
     // dentro un pezzo i blocchi si toccano; tra pezzi diversi resta lo stacco
@@ -3582,7 +3522,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       items.push({
         to: moves[i].to, color: moves[i].color, hp: moves[i].hp || 1,
         id: moves[i].id || 0, sp: moves[i].sp ? 1 : 0,
-        jy: moves[i].jy ? 1 : 0, bm: moves[i].bm ? 1 : 0, an: moves[i].an ? 1 : 0
+        jy: moves[i].jy ? 1 : 0
       });
     }
     for (var j = 0; j < moves.length; j++) {
@@ -3591,8 +3531,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       S.cellId[moves[j].from] = 0;
       S.spark[moves[j].from] = 0;
       S.jolly[moves[j].from] = 0;
-      S.bomb[moves[j].from] = 0;
-      S.anchor[moves[j].from] = 0;
     }
     for (var k = 0; k < items.length; k++) {
       S.cellColor[items[k].to] = items[k].color;
@@ -3600,8 +3538,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       S.cellId[items[k].to] = items[k].id;
       S.spark[items[k].to] = items[k].sp;
       S.jolly[items[k].to] = items[k].jy;
-      S.bomb[items[k].to] = items[k].bm;
-      S.anchor[items[k].to] = items[k].an;
     }
     reindex();
   }
@@ -3622,8 +3558,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   }
 
   function planPieceFall(grid, bar) {
-    // un blocco ancora non si muove di un pixel, nemmeno sotto il vuoto
-    if (S.anchor[idx(bar.row, bar.col)]) return [];
     var d = fallDistance(grid, bar.row, bar.col, bar.len);
     if (!d) return [];
     var moves = [];
@@ -3635,7 +3569,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       moves.push({
         from: from, to: idx(bar.row + d, c), color: v,
         hp: S.hp[from], id: S.cellId[from],
-        sp: S.spark[from], jy: S.jolly[from], bm: S.bomb[from], an: S.anchor[from],
+        sp: S.spark[from], jy: S.jolly[from],
         jl: k > 0, jr: k < bar.len - 1
       });
     }
@@ -3650,10 +3584,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     var moves = [];
     for (var i = 0; i < bars.length; i++) {
       var bar = bars[i];
-      // le ancore restano appese: sono loro a tenere i buchi aperti
-      var stuck = false;
-      for (var q = 0; q < bar.len; q++) if (S.anchor[idx(bar.row, bar.col + q)]) stuck = true;
-      if (stuck) continue;
       var d = fallDistance(grid, bar.row, bar.col, bar.len);
       if (!d) continue;
       for (var k = 0; k < bar.len; k++) {
@@ -3667,8 +3597,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         hg[idx(bar.row + d, c)] = h;
         moves.push({
           from: from, to: idx(bar.row + d, c), color: v,
-          hp: h, id: S.cellId[from], sp: S.spark[from],
-          jy: S.jolly[from], bm: S.bomb[from], an: S.anchor[from],
+          hp: h, id: S.cellId[from], sp: S.spark[from], jy: S.jolly[from],
           jl: k > 0, jr: k < bar.len - 1
         });
       }
@@ -3754,8 +3683,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     if (n > S.maxRows) S.maxRows = n;
     // i blocchi scintilla chiusi dentro le righe scoppiano come bombe
     var sparked = [];
-    // e le BOMBE chiuse fanno lo stesso, con il loro colore
-    var bombed = [];
 
     // impatto: lampo su tutto lo schermo, tabellone che incassa il colpo e,
     // per due o piu' righe, la scritta gigante che piomba dall'alto
@@ -3829,14 +3756,11 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
           left++;
         } else {
           if (S.spark[ii]) sparked.push(ii);
-          if (S.bomb[ii]) bombed.push(ii);
           S.cellColor[ii] = 0;
           S.hp[ii] = 0;
           S.cellId[ii] = 0;
           S.spark[ii] = 0;
           S.jolly[ii] = 0;
-          S.bomb[ii] = 0;
-          S.anchor[ii] = 0;
         }
       }
       // riga fatta solo di duri: resta piena, si chiude al prossimo giro
@@ -3848,10 +3772,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     // 3b) ogni blocco scintilla chiuso apre un buco 3x3 con effetto bomba
     if (sparked.length) {
       await sparkBlast(sparked);
-      if (S.gen !== g) return empty;
-    }
-    if (bombed.length) {
-      await sparkBlast(bombed, true);
       if (S.gen !== g) return empty;
     }
 
@@ -3908,10 +3828,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     missionHit('points', S.score, true);
   }
 
-  /* blocchi speciali: dentro una riga nuova ogni tanto arriva JOLLY, BOMBA o
-     ANCORA. Devono essere pezzi da UN blocco, altrimenti trascinarli o
-     lasciarli fermi romperebbe la regola "il pezzo cade intero"; se la riga
-     non ha pezzi singoli, l'ultimo blocco di un pezzo si stacca apposta. */
+  /* blocco speciale: dentro una riga nuova ogni tanto arriva il JOLLY. Deve
+     essere un pezzo da UN blocco, altrimenti trascinarlo romperebbe la regola
+     "il pezzo cade intero"; se la riga non ha pezzi singoli, l'ultimo blocco di
+     un pezzo si stacca apposta. */
   function markSpecial(parts) {
     if (!parts.length || Math.random() > SPECIAL_CHANCE) return;
     var singles = [];
@@ -3993,10 +3913,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
 
   // bomba del blocco scintilla: 3x3 intorno al blocco chiuso, con lampo,
   // raggiera e detriti che escono dal tabellone
-  async function sparkBlast(list, isBomb) {
+  async function sparkBlast(list) {
     // piu' scintille scoppiano nello stesso turno, piu' il botto e' grosso:
     // onde d'urto piu' larghe, lampo, raggi, tavola che pulsa e schermo che trema
-    var col = isBomb ? '#ff7a3d' : '#f2c63f';
+    var col = '#f2c63f';
     var many = Math.min(Math.max(list.length, 1), 5);
     var hit = {};
     for (var k = 0; k < list.length; k++) {
@@ -4042,17 +3962,13 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       S.cellId[ci] = 0;
       S.spark[ci] = 0;
       S.jolly[ci] = 0;
-      S.bomb[ci] = 0;
-      S.anchor[ci] = 0;
       n++;
     }
     reindex();
     paint();
     if (n) addScore(40 + n * 10);
-    if (!isBomb) {
-      S.sparksDone += list.length;
-      missionHit('spark', list.length, false);
-    }
+    S.sparksDone += list.length;
+    missionHit('spark', list.length, false);
     popScore(many > 1 ? 'MEGA BOMBA' : 'BOMBA', many > 1 ? 4 : 3);
     await sleep(Math.round(T.burst * 0.6));
   }
@@ -4295,8 +4211,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         S.cellId[to] = S.cellId[from];
         S.spark[to] = S.spark[from];
         S.jolly[to] = S.jolly[from];
-        S.bomb[to] = S.bomb[from];
-        S.anchor[to] = S.anchor[from];
       }
     }
     for (var rr = 0; rr < 4; rr++) {
@@ -4307,8 +4221,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         S.cellId[ci2] = 0;
         S.spark[ci2] = 0;
         S.jolly[ci2] = 0;
-        S.bomb[ci2] = 0;
-        S.anchor[ci2] = 0;
       }
     }
     reindex();
@@ -4338,8 +4250,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         S.cellId[idx(r, c2)] = S.cellId[idx(r + 1, c2)];
         S.spark[idx(r, c2)] = S.spark[idx(r + 1, c2)];
         S.jolly[idx(r, c2)] = S.jolly[idx(r + 1, c2)];
-        S.bomb[idx(r, c2)] = S.bomb[idx(r + 1, c2)];
-        S.anchor[idx(r, c2)] = S.anchor[idx(r + 1, c2)];
       }
     }
     for (var c3 = 0; c3 < COLS; c3++) {
@@ -4348,8 +4258,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       S.cellId[idx(ROWS - 1, c3)] = 0;
       S.spark[idx(ROWS - 1, c3)] = 0;
       S.jolly[idx(ROWS - 1, c3)] = 0;
-      S.bomb[idx(ROWS - 1, c3)] = 0;
-      S.anchor[idx(ROWS - 1, c3)] = 0;
     }
     reindex();
     return true;
@@ -4371,8 +4279,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         S.hp[ci] = p.hard ? 2 : 1;
         S.cellId[ci] = pid;
         S.jolly[ci] = p.special === 'jolly' ? 1 : 0;
-        S.bomb[ci] = p.special === 'bomb' ? 1 : 0;
-        S.anchor[ci] = p.special === 'anchor' ? 1 : 0;
         added.push(ci);
       }
     }
@@ -4434,8 +4340,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
           S.cellId[idx(r2, c2)] = S.cellId[idx(r2 + 1, c2)];
           S.spark[idx(r2, c2)] = S.spark[idx(r2 + 1, c2)];
           S.jolly[idx(r2, c2)] = S.jolly[idx(r2 + 1, c2)];
-          S.bomb[idx(r2, c2)] = S.bomb[idx(r2 + 1, c2)];
-          S.anchor[idx(r2, c2)] = S.anchor[idx(r2 + 1, c2)];
         }
       }
       for (var c3 = 0; c3 < COLS; c3++) {
@@ -4444,8 +4348,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         S.cellId[idx(ROWS - 1, c3)] = 0;
         S.spark[idx(ROWS - 1, c3)] = 0;
         S.jolly[idx(ROWS - 1, c3)] = 0;
-        S.bomb[idx(ROWS - 1, c3)] = 0;
-        S.anchor[idx(ROWS - 1, c3)] = 0;
       }
       for (var p2 = 0; p2 < parts.length; p2++) {
         var part2 = parts[p2];
@@ -4456,8 +4358,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
           S.hp[ci2] = part2.hard ? 2 : 1;
           S.cellId[ci2] = pid2;
           S.jolly[ci2] = part2.special === 'jolly' ? 1 : 0;
-          S.bomb[ci2] = part2.special === 'bomb' ? 1 : 0;
-          S.anchor[ci2] = part2.special === 'anchor' ? 1 : 0;
         }
       }
       gridEl.style.transition = 'none';
@@ -4541,8 +4441,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       var ids = [];
       var sps = [];
       var jys = [];
-      var bms = [];
-      var ans = [];
       for (var k = 0; k < len; k++) {
         var src = idx(row, bar.col + k);
         colors.push(S.cellColor[src]);
@@ -4550,8 +4448,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         ids.push(S.cellId[src]);
         sps.push(S.spark[src]);
         jys.push(S.jolly[src]);
-        bms.push(S.bomb[src]);
-        ans.push(S.anchor[src]);
       }
       for (var k2 = 0; k2 < len; k2++) {
         var cl = idx(row, bar.col + k2);
@@ -4560,8 +4456,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         S.cellId[cl] = 0;
         S.spark[cl] = 0;
         S.jolly[cl] = 0;
-        S.bomb[cl] = 0;
-        S.anchor[cl] = 0;
       }
       for (var k3 = 0; k3 < len; k3++) {
         var ds = idx(row, targetCol + k3);
@@ -4570,8 +4464,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
         S.cellId[ds] = ids[k3];
         S.spark[ds] = sps[k3];
         S.jolly[ds] = jys[k3];
-        S.bomb[ds] = bms[k3];
-        S.anchor[ds] = ans[k3];
       }
       reindex();
       paint();
@@ -4628,8 +4520,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   }
 
   /* ---------------- bonus (martello e razzo) ---------------- */
-  // un bonus per ogni cambio di livello: martello o razzo. La bomba non c'e'
-  // piu': al suo posto arriva il blocco scintilla ogni 1000 punti.
+  // un bonus per ogni cambio di livello, scelto tra i quattro del portachiavi
   function grantBonus(silent) {
     if (S.over) return '';
     var k = PW_KEYS[(Math.random() * PW_KEYS.length) | 0];
@@ -4733,74 +4624,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     showToast('PAUSA RIGHE: ' + HOLD_TURNS + ' turni senza salita');
   }
 
-  /* CAMBIA COLORE: tocca un pezzo e prende il colore (e il pezzo) del vicino
-     piu' forte nella stessa riga, cosi' si muovono insieme. Se la riga e' vuota
-     il pezzo passa al colore successivo. */
-  function countRowColor(row, color, skipPid) {
-    var n = 0;
-    for (var c = 0; c < COLS; c++) {
-      var i = idx(row, c);
-      if (S.cellColor[i] === color && S.cellId[i] !== skipPid) n++;
-    }
-    return n;
-  }
-
-  async function usePaint(r, c) {
-    var i = idx(r, c);
-    if (!S.cellColor[i]) { sfxBad(); showToast('Qui non c \u00e8 niente da colorare'); return; }
-    var g = S.gen;
-    var pid = S.cellId[i];
-    var color = S.cellColor[i];
-    var leftCol = 0, rightCol = 0;
-    for (var cl = c - 1; cl >= 0; cl--) { if (S.cellColor[idx(r, cl)]) { leftCol = S.cellColor[idx(r, cl)]; break; } }
-    for (var cr = c + 1; cr < COLS; cr++) { if (S.cellColor[idx(r, cr)]) { rightCol = S.cellColor[idx(r, cr)]; break; } }
-    var target = 0;
-    if (leftCol && rightCol) {
-      target = countRowColor(r, leftCol, pid) >= countRowColor(r, rightCol, pid) ? leftCol : rightCol;
-    } else {
-      target = leftCol || rightCol;
-    }
-    if (!target || target === color) target = (color % COLORS.length) + 1;
-    var targetPid = 0;
-    for (var q = 0; q < S.cellColor.length; q++) {
-      if (S.cellColor[q] !== target || S.cellId[q] === pid) continue;
-      if (Math.floor(q / COLS) === r) { targetPid = S.cellId[q]; break; }
-    }
-
-    S.powers.paint = clampPower(S.powers.paint - 1);
-    S.tot.powers = (S.tot.powers | 0) + 1;
-    saveStore();
-    S.armed = null;
-    S.busy = true;
-    document.body.classList.remove('targeting');
-    renderPowers();
-    sfxPower('paint');
-
-    for (var k = 0; k < S.cellColor.length; k++) {
-      if (S.cellId[k] !== pid) continue;
-      S.cellColor[k] = target;
-      if (targetPid) S.cellId[k] = targetPid;
-    }
-    reindex();
-    paint();
-    // lampo sul pezzo appena colorato
-    var rect = cells[i].getBoundingClientRect();
-    fx.ring(rect.left + rect.width / 2, rect.top + rect.height / 2, COLORS[target - 1], 140, 520, 0, 7);
-    fx.emit(rect.left + rect.width / 2, rect.top + rect.height / 2, COLORS[target - 1], 8, 0.8);
-
-    await sleep(220);
-    if (S.gen !== g) return;
-    await settleAnimated();
-    if (S.gen !== g) return;
-    await resolveRows(0);
-    if (S.gen !== g) return;
-
-    S.busy = false;
-    flushSpark();
-    saveGame();
-    ensurePlayable();
-  }
-
   /* MANO: due tocchi. Il primo sceglie un blocco, il secondo una casella vuota
      (in qualsiasi riga). Il blocco si sposta di uno solo: la pila resta com'era,
      poi gravita' e scoppi fanno il resto. */
@@ -4830,8 +4653,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     var id = S.cellId[from];
     var sp = S.spark[from];
     var jy = S.jolly[from];
-    var bm = S.bomb[from];
-    var an = S.anchor[from];
 
     S.powers.hand = clampPower(S.powers.hand - 1);
     S.tot.powers = (S.tot.powers | 0) + 1;
@@ -4844,9 +4665,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     sfxPower('hand');
 
     S.cellColor[from] = 0; S.hp[from] = 0; S.cellId[from] = 0;
-    S.spark[from] = 0; S.jolly[from] = 0; S.bomb[from] = 0; S.anchor[from] = 0;
+    S.spark[from] = 0; S.jolly[from] = 0;
     S.cellColor[to] = color; S.hp[to] = hp; S.cellId[to] = id;
-    S.spark[to] = sp; S.jolly[to] = jy; S.bomb[to] = bm; S.anchor[to] = an;
+    S.spark[to] = sp; S.jolly[to] = jy;
     reindex();
     paint();
     var rr = cells[to].getBoundingClientRect();
@@ -4867,7 +4688,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
 
   async function usePower(kind, r, c) {
     if (!S.powers[kind] || S.over || S.busy) return;
-    if (kind === 'paint') { await usePaint(r, c); return; }
     if (kind === 'hand') { await useHand(r, c); return; }
     if (kind === 'hold') { useHold(); return; }
     var g = S.gen;
@@ -5095,8 +4915,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     S.timeGained = 0;
     S.spark.fill(0);
     S.jolly.fill(0);
-    S.bomb.fill(0);
-    S.anchor.fill(0);
     S.hold = 0;
     S.handAt = -1;
     S.maxRows = 0;
@@ -5589,8 +5407,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       blk.style.setProperty('--c', COLORS[bar.color - 1]);
       if (S.spark[idx(bar.row, bar.col + k)]) blk.classList.add('spark');
       if (S.jolly[idx(bar.row, bar.col + k)]) blk.classList.add('jolly');
-      if (S.bomb[idx(bar.row, bar.col + k)]) blk.classList.add('bomb');
-      if (S.anchor[idx(bar.row, bar.col + k)]) blk.classList.add('anchor');
       el.appendChild(blk);
     }
     el.style.left = base.left + 'px';
@@ -6053,7 +5869,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     { t: 'TRASCINA UN PEZZO', d: 'Ogni pezzo si sposta <b>solo nella sua riga</b>, in orizzontale. La linea scura segna dove finisce un pezzo e comincia il successivo.' },
     { t: 'CHIUDI UNA RIGA', d: 'Riempi <b>tutte e otto</b> le caselle di una riga: scoppia, <b>+100</b> e tutto quello che sta sopra scende. Ogni mossa entra una riga nuova dal basso.' },
     { t: 'BLOCCO SCINTILLA', d: 'Ogni <b>1000 punti</b> arriva un blocco dorato. Quando la sua riga si chiude esplode 3x3; puoi anche farlo saltare con un <b>doppio tocco</b>.' },
-    { t: 'CINQUE BONUS', d: 'In basso ci sono <b>martello, razzo, cambia colore, mano e pausa righe</b>. Se ne guadagna uno a ogni livello, e ognuno si usa toccandolo.' }
+    { t: 'QUATTRO BONUS', d: 'In basso ci sono <b>martello, razzo, mano e pausa righe</b>. Se ne guadagna uno a ogni livello, e ognuno si usa toccandolo.' }
   ];
   var tutStep = 0;
 
@@ -6109,8 +5925,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       '<li><b>TAVOLA PULITA</b>: se svuoti tutte le caselle arrivano <b>+500 punti</b> (e 5 secondi in ATTACCO), poi due righe nuove.</li>' +
       '<li>Ogni <b>1000 punti</b> arriva un <b>BLOCCO SCINTILLA</b>: uno solo, dorato e luccicante. Quando la sua riga si chiude <b>esplode</b> e spazza via i blocchi intorno (3x3). Puoi anche farlo scoppiare quando vuoi con un <b>doppio tocco</b> sul blocco: esplode dove si trova, al posto della mossa.</li>' +
       '<li>Il <b>LIVELLO</b> sale con il <b>punteggio</b> (prima soglia 1200, poi sempre pi\u00f9 in l\u00e0) e non si ferma: fino al <b>sesto livello</b> le righe arrivano pi\u00f9 strette e pi\u00f9 dure, oltre la difficolt\u00e0 resta ferma ma il livello continua a salire.</li>' +
-      '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>, scelto tra cinque: <b>MARTELLO</b> (toglie un pezzo), <b>RAZZO</b> (toglie tutta la riga), <b>CAMBIA COLORE</b> (fonde un pezzo con il vicino), <b>MANO</b> (sposta un blocco in un buco) e <b>PAUSA RIGHE</b> (tre turni senza salita).</li>' +
-      '<li><b>BLOCCHI SPECIALI</b> nelle righe nuove: <b>JOLLY</b> (arcobaleno, passa sopra gli altri e riempie un buco), <b>BOMBA</b> (esplode 3x3 quando la riga si chiude) e <b>ANCORA</b> (non cade mai, lascia il buco).</li>' +
+      '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>, scelto tra quattro: <b>MARTELLO</b> (toglie un pezzo), <b>RAZZO</b> (toglie tutta la riga), <b>MANO</b> (sposta un blocco in un buco) e <b>PAUSA RIGHE</b> (tre turni senza salita).</li>' +
+      '<li><b>BLOCCO JOLLY</b>: ogni tanto in una riga nuova arriva un blocco arcobaleno; si trascina <b>sopra gli altri</b> e riempie un buco qualsiasi della sua riga.</li>' +
       '<li><b>SERIE E MEDAGLIE</b>: giocare ogni giorno fa crescere la serie e regala bonus; le medaglie restano per sempre, anche azzerando i record.</li>' +
       '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio; la <b>SFIDA DEL GIORNO</b> segue le regole di ATTACCO ma ha un tentativo al giorno. I record sono separati.</li>' +
       '<li><b>MISSIONI DEL GIORNO</b>: tre traguardi che restano uguali fino a mezzanotte (righe da chiudere, combo, punti in una partita, scintille...). Ognuno mette subito <b>+1 MARTELLO o RAZZO</b> nel portachiavi: si controllano dal menu, nella riga <b>MISSIONI DEL GIORNO</b>.</li>' +
@@ -6317,7 +6133,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       checkMedals: checkMedals,
       streakCheck: streakCheck,
       useHold: useHold,
-      usePaint: usePaint,
       useHand: useHand,
       perfectClear: perfectClear,
       markSpecial: markSpecial,
