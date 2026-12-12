@@ -1604,61 +1604,86 @@
   }
 
   /* ---------------- scivolamento completo ---------------- */
-  // in SCIVOLAMENTO il pezzo trascina i pezzi INTERI che stanno sopra di lui,
-  // nelle sue colonne. Un pezzo conta se anche un solo suo blocco e' sopra il
-  // pezzo mosso: cosi' un pezzo orizzontale non si spezza mai in due.
-  function slideMates(bar) {
+  // in SCIVOLAMENTO si muove una CATENA: parte il pezzo scelto e sale riga per
+  // riga. Una riga entra solo se un suo pezzo e' APPOGGIATO a un pezzo del
+  // gruppo nella riga subito sotto: i pezzi sono trascinati da quello sul quale
+  // stanno, non da quello che hai in mano.
+  function slideRows(bar) {
     var out = [];
     if (S.mode !== 'slide') return out;
+    var byRow = {};
     for (var i = 0; i < S.bars.length; i++) {
       var b = S.bars[i];
-      if (b.id === bar.id || b.row >= bar.row) continue;
-      if (b.col + b.len - 1 < bar.col || b.col > bar.col + bar.len - 1) continue;
-      out.push(b);
+      if (b.row >= bar.row) continue;
+      if (!byRow[b.row]) byRow[b.row] = [];
+      byRow[b.row].push(b);
+    }
+    var under = {};
+    under[bar.id] = 1;
+    var row = bar.row - 1;
+    while (row >= 0) {
+      var list = byRow[row] || [];
+      var unit = [];
+      var next = {};
+      for (var p = 0; p < list.length; p++) {
+        var b2 = list[p];
+        var rests = false;
+        for (var k = 0; k < b2.len && !rests; k++) {
+          var id2 = S.cellBar[idx(row + 1, b2.col + k)];
+          if (id2 >= 0 && under[id2]) rests = true;
+        }
+        if (!rests) continue;
+        unit.push(b2);
+        next[b2.id] = 1;
+      }
+      if (!unit.length) break;
+      out.push({ row: row, bars: unit });
+      under = next;
+      row--;
     }
     return out;
   }
 
-  // limiti di scorrimento riga per riga: ogni riga e' indipendente. Il pezzo
-  // scelto usa lo spazio della sua riga; i pezzi sopra usano lo spazio della
-  // loro e si fermano al primo ostacolo, anche se il pezzo scelto continua.
-  function slideLimits(bar, mates) {
-    var out = {};
-    var all = [bar].concat(mates || []);
+  function slideMates(bar) {
+    var rows = slideRows(bar);
+    var out = [];
+    for (var i = 0; i < rows.length; i++) out = out.concat(rows[i].bars);
+    return out;
+  }
+
+  // spazio di una riga: conta il pezzo piu' stretto, e i pezzi della riga si
+  // muovono insieme (le celle del gruppo nella riga non fanno da ostacolo)
+  function rowRoom(unit) {
+    var mov = {};
     var i, k, j;
-    for (i = 0; i < all.length; i++) {
-      var b = all[i];
-      var row = out[b.row];
-      if (!row) row = out[b.row] = { bars: [], mov: {}, left: COLS, right: COLS };
-      row.bars.push(b);
-      for (k = 0; k < b.len; k++) row.mov[idx(b.row, b.col + k)] = 1;
-    }
-    for (var key in out) {
-      var r = out[key];
-      for (i = 0; i < r.bars.length; i++) {
-        var bb = r.bars[i];
-        var l = 0, rt = 0;
-        while (bb.col - l - 1 >= 0) {
-          j = idx(bb.row, bb.col - l - 1);
-          if (S.cellColor[j] && !r.mov[j]) break;
-          l++;
-        }
-        while (bb.col + bb.len + rt < COLS) {
-          j = idx(bb.row, bb.col + bb.len + rt);
-          if (S.cellColor[j] && !r.mov[j]) break;
-          rt++;
-        }
-        if (l < r.left) r.left = l;
-        if (rt < r.right) r.right = rt;
+    for (i = 0; i < unit.bars.length; i++) {
+      for (k = 0; k < unit.bars[i].len; k++) {
+        mov[idx(unit.row, unit.bars[i].col + k)] = 1;
       }
     }
-    return out;
+    var left = COLS, right = COLS;
+    for (i = 0; i < unit.bars.length; i++) {
+      var b = unit.bars[i];
+      var l = 0, rt = 0;
+      while (b.col - l - 1 >= 0) {
+        j = idx(b.row, b.col - l - 1);
+        if (S.cellColor[j] && !mov[j]) break;
+        l++;
+      }
+      while (b.col + b.len + rt < COLS) {
+        j = idx(b.row, b.col + b.len + rt);
+        if (S.cellColor[j] && !mov[j]) break;
+        rt++;
+      }
+      if (l < left) left = l;
+      if (rt < right) right = rt;
+    }
+    return { left: left === COLS ? 0 : left, right: right === COLS ? 0 : right };
   }
 
   // spazio del solo pezzo scelto, nella sua riga
-  function slideFree(bar, mates) {
-    var lim = slideLimits(bar, mates)[bar.row];
-    return { left: lim ? lim.left : 0, right: lim ? lim.right : COLS };
+  function slideFree(bar) {
+    return rowRoom({ row: bar.row, bars: [bar] });
   }
 
   function planPieceFall(grid, bar) {
@@ -2542,9 +2567,8 @@
     // SCIVOLAMENTO: il pezzo trascina i pezzi interi che stanno sopra di lui.
     // Ogni riga e' indipendente: chi trova un ostacolo si ferma, il pezzo
     // scelto continua con lo spazio della sua riga.
-    var mates = slideMates(bar);
-    var lims = slideLimits(bar, mates);
-    var own = lims[bar.row];
+    var rows = slideRows(bar);
+    var own = rowRoom({ row: bar.row, bars: [bar] });
     if (targetCol < bar.col - own.left) targetCol = bar.col - own.left;
     if (targetCol > bar.col + own.right) targetCol = bar.col + own.right;
     if (targetCol < 0) targetCol = 0;
@@ -2555,14 +2579,17 @@
     var g = S.gen;
     var d = targetCol - bar.col;
 
-    // ogni barra del gruppo prende la sua distanza: uguale al pezzo scelto se
-    // ha spazio, altrimenti solo fino al suo ostacolo. Chi non si muove resta
-    // dov'e' e non ferma nessuno.
+    // la catena: ogni riga parte dalla distanza della riga sotto e si ferma al
+    // suo spazio. Chi e' fermo resta dov'e' e ferma anche chi sta sopra.
     var moveBars = [{ bar: bar, shift: d }];
-    for (var mq = 0; mq < mates.length; mq++) {
-      var ml = lims[mates[mq].row];
-      var mo = d > 0 ? Math.min(d, ml.right) : Math.max(d, -ml.left);
-      if (mo) moveBars.push({ bar: mates[mq], shift: mo });
+    var sh = d;
+    for (var mq = 0; mq < rows.length; mq++) {
+      var room = rowRoom(rows[mq]);
+      sh = sh < -room.left ? -room.left : sh > room.right ? room.right : sh;
+      if (!sh) continue;
+      for (var mb = 0; mb < rows[mq].bars.length; mb++) {
+        moveBars.push({ bar: rows[mq].bars[mb], shift: sh });
+      }
     }
 
     var moving = {};
@@ -3508,41 +3535,54 @@
   }
 
   // blocchi che si muovono insieme al pezzo trascinato (solo SCIVOLAMENTO):
-  // durante il trascinamento si spostano dal vivo, a fine mossa si azzerano
+  // durante il trascinamento si spostano dal vivo, a fine mossa si azzerano.
+  // Si muove solo il blocco (.cb) e non la casella: cosi' la griglia resta al
+  // suo posto e non compaiono caselle trasparenti.
   var followCells = [];
+  var followRows = [];
   function clearFollow() {
     for (var i = 0; i < followCells.length; i++) {
-      var el = cells[followCells[i].i];
-      el.style.transition = '';
-      el.style.transform = '';
+      var cbEl = cells[followCells[i].i].firstChild;
+      cbEl.style.transition = '';
+      cbEl.style.transform = '';
+      cbEl.style.zIndex = '';
     }
     followCells = [];
+    followRows = [];
   }
-  // ogni blocco che segue ha il suo limite in pixel: chi e' fermo dopo una
-  // casella si ferma li' mentre il pezzo scelto va avanti
-  function followX(f, dx) {
-    return dx < f.min ? f.min : dx > f.max ? f.max : dx;
+  // offset di ogni riga: parte dalla riga sotto e si ferma al suo spazio
+  function followOffsets(dx, step) {
+    var out = [];
+    var px = dx;
+    for (var i = 0; i < followRows.length; i++) {
+      var lo = -followRows[i].left * step;
+      var hi = followRows[i].right * step;
+      px = px < lo ? lo : px > hi ? hi : px;
+      out.push(px);
+    }
+    return out;
+  }
+  function followMove(dx, step, ms) {
+    var off = followOffsets(dx, step);
+    for (var i = 0; i < followCells.length; i++) {
+      var f = followCells[i];
+      var cbEl = cells[f.i].firstChild;
+      var v = off[f.r];
+      cbEl.style.transition = ms
+        ? 'transform ' + ms + 'ms cubic-bezier(.2,.9,.3,1)'
+        : 'transform 0.08s linear';
+      cbEl.style.transform = v ? 'translate3d(' + v + 'px,0,0)' : '';
+      cbEl.style.zIndex = v ? '3' : '';
+    }
   }
   // i blocchi che seguono si muovono a pixel, con la stessa morbidezza del
   // pezzo in mano: niente scatti da una casella all'altra
-  function shiftFollow(dx) {
-    for (var i = 0; i < followCells.length; i++) {
-      var f = followCells[i];
-      var v = followX(f, dx);
-      var el = cells[f.i];
-      el.style.transition = 'transform 0.08s linear';
-      el.style.transform = v ? 'translate3d(' + v + 'px,0,0)' : '';
-    }
+  function shiftFollow(dx, step) {
+    followMove(dx, step, 0);
   }
   // a fine trascinamento ogni riga scatta nella sua casella come il pezzo scelto
-  function snapFollow(dx, ms) {
-    for (var i = 0; i < followCells.length; i++) {
-      var f = followCells[i];
-      var v = followX(f, dx);
-      var el = cells[f.i];
-      el.style.transition = 'transform ' + ms + 'ms cubic-bezier(.2,.9,.3,1)';
-      el.style.transform = v ? 'translate3d(' + v + 'px,0,0)' : '';
-    }
+  function snapFollow(dx, ms, step) {
+    followMove(dx, step, ms);
   }
 
   function clearDragMarks() {
@@ -3611,21 +3651,20 @@
       cells[idx(bar.row, bar.col + j)].classList.add('lifted');
     }
 
-    // in SCIVOLAMENTO i pezzi interi sopra partono con lui: si raccolgono qui
-    // e si spostano dal vivo mentre trascini. Ognuno ha il suo limite: chi e'
-    // bloccato si ferma, senza fermare il pezzo scelto.
-    var mates = slideMates(bar);
-    var lims = slideLimits(bar, mates);
-    var own = lims[bar.row];
+    // in SCIVOLAMENTO parte la catena dei pezzi appoggiati sopra: durante il
+    // trascinamento si spostano dal vivo, ognuno fino al suo ostacolo
+    var chain = slideRows(bar);
+    var own = rowRoom({ row: bar.row, bars: [bar] });
     followCells = [];
-    for (var mq = 0; mq < mates.length; mq++) {
-      var mr = lims[mates[mq].row];
-      for (var mk = 0; mk < mates[mq].len; mk++) {
-        followCells.push({
-          i: idx(mates[mq].row, mates[mq].col + mk),
-          min: -mr.left * step,
-          max: mr.right * step
-        });
+    followRows = [];
+    for (var mq = 0; mq < chain.length; mq++) {
+      var room = rowRoom(chain[mq]);
+      followRows.push({ left: room.left, right: room.right });
+      for (var mb = 0; mb < chain[mq].bars.length; mb++) {
+        var bf = chain[mq].bars[mb];
+        for (var mk = 0; mk < bf.len; mk++) {
+          followCells.push({ i: idx(bf.row, bf.col + mk), r: mq });
+        }
       }
     }
 
@@ -3672,7 +3711,7 @@
     var col = drag.baseCol + Math.round((x - drag.baseX) / drag.step);
     if (col < drag.left) col = drag.left;
     if (col > drag.right) col = drag.right;
-    if (followCells.length) shiftFollow(x - drag.baseX);
+    if (followCells.length) shiftFollow(x - drag.baseX, drag.step);
     if (col !== drag.target) {
       drag.target = col;
       paintDragMarks();
@@ -3721,7 +3760,7 @@
     var snapX = (target - drag.baseCol) * drag.step;
     el.style.transition = 'transform ' + T.slide + 'ms cubic-bezier(.2,.9,.3,1)';
     el.style.transform = 'translate3d(' + snapX + 'px,0,0)';
-    snapFollow(snapX, T.slide);
+    snapFollow(snapX, T.slide, drag.step);
 
     window.removeEventListener('pointermove', onDragMove);
     window.removeEventListener('pointerup', onDragUp);
@@ -4155,7 +4194,7 @@
       '<li>Il <b>LIVELLO</b> sale con il <b>punteggio</b> (prima soglia 1200, poi sempre pi\u00f9 in l\u00e0) e non si ferma: fino al <b>sesto livello</b> le righe arrivano pi\u00f9 strette e pi\u00f9 dure, oltre la difficolt\u00e0 resta ferma ma il livello continua a salire.</li>' +
       '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>, scelto tra quattro: <b>MARTELLO</b> (toglie un pezzo), <b>RAZZO</b> (toglie tutta la riga), <b>MANO</b> (sposta un blocco in un buco) e <b>PAUSA RIGHE</b> (tre turni senza salita).</li>' +
       '<li><b>BLOCCO JOLLY</b>: ogni tanto in una riga nuova arriva un blocco arcobaleno; si trascina <b>sopra gli altri</b> e riempie un buco qualsiasi della sua riga. Se per&ograve; &egrave; <b>ghiacciato</b> vale come gli altri blocchi: prima rompi il ghiaccio, poi torna a passare sopra. In <b>SCIVOLAMENTO</b> non passa: scivola con gli altri.</li>' +
-      '<li><b>SCIVOLAMENTO</b> (la modalit&agrave; omonima): quando sposti un pezzo, i <b>pezzi interi</b> che stanno sopra di lui, nelle sue colonne, si spostano con lui. Lo scorrimento si ferma al primo ostacolo: se uno sopra pu&ograve; fare solo una casella, nessuno va oltre.</li>' +
+      '<li><b>SCIVOLAMENTO</b> (la modalit&agrave; omonima): quando sposti un pezzo, i <b>pezzi interi appoggiati</b> sopra di lui si spostano con lui, a cascata, riga dopo riga. Ogni riga si ferma al primo ostacolo della sua riga: se un pezzo sopra pu&ograve; fare solo una casella, si ferma l&igrave; mentre il pezzo scelto continua.</li>' +
       '<li><b>SERIE E MEDAGLIE</b>: giocare ogni giorno fa crescere la serie e regala bonus; le medaglie restano per sempre, anche azzerando i record.</li>' +
       '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio; la <b>SFIDA DEL GIORNO</b> segue le regole di ATTACCO ma ha un tentativo al giorno. I record sono separati.</li>' +
       '<li><b>MISSIONI DEL GIORNO</b>: tre traguardi che restano uguali fino a mezzanotte (righe da chiudere, combo, punti in una partita, scintille...). Ognuno mette subito <b>+1 MARTELLO o RAZZO</b> nel portachiavi: si controllano dal menu, nella riga <b>MISSIONI DEL GIORNO</b>.</li>' +
@@ -4386,7 +4425,7 @@
       freeJolly: freeJolly,
       slideMates: slideMates,
       slideFree: slideFree,
-      slideLimits: slideLimits,
+      slideRows: slideRows,
       setMode: function (m) { S.mode = MODES[m] ? m : 'classic'; S.time = MODES[S.mode].time; },
       audioState: function () { return AC ? AC.state : 'none'; },
       musicSet: musicSet,

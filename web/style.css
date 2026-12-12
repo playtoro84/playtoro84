@@ -515,6 +515,18 @@ body {
     0 0 0 1px rgba(90, 65, 35, 0.14);
 }
 
+/* il blocco arcobaleno resta arcobaleno anche nella copia che hai in mano */
+.drag-piece .dp.jolly {
+  background-color: #b06ad0;
+  background-image:
+    conic-gradient(from 0deg, #e8452f, #f4b41a, #58b947, #2baecb, #3f63d8, #8f4fd1, #e8452f);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.55),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.18),
+    0 0 0 1px rgba(70, 40, 90, 0.3);
+  animation: jollyRoll 3.2s linear infinite;
+}
+
 /* blocco che viaggia durante un'animazione: piatto, senza ombre */
 .fly {
   position: absolute;
