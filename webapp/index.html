@@ -1,4 +1,4 @@
-<!-- Pixel Rows 1.57 - versione HTML autonoma (CSS e JS dentro il file).
+<!-- Pixel Rows 1.58 - versione HTML autonoma (CSS e JS dentro il file).
      Stesso gioco dell'APK: apri questo file in Safari su iPhone/iPad
      oppure condividilo per mail/AirDrop. Nessuna connessione richiesta. -->
 <!DOCTYPE html>
@@ -7,7 +7,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#f7f3ea" />
-<meta name="app-version" content="1.57" />
+<meta name="app-version" content="1.58" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Pixel Rows</title>
@@ -3750,6 +3750,25 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     return rowRoom({ row: bar.row, bars: [bar] });
   }
 
+  // il blocco arcobaleno passa sopra gli altri: se lo lasci su un blocco va
+  // nel primo buco libero che trova, nel verso del trascinamento
+  function jollyLand(bar, targetCol) {
+    if (targetCol < 0) targetCol = 0;
+    if (targetCol > COLS - 1) targetCol = COLS - 1;
+    var dir = targetCol >= bar.col ? 1 : -1;
+    var c = targetCol;
+    for (var pass = 0; pass < 2; pass++) {
+      while (c >= 0 && c < COLS) {
+        if (c === bar.col) return bar.col;
+        if (!S.cellColor[idx(bar.row, c)]) return c;
+        c += dir;
+      }
+      dir = -dir;
+      c = targetCol;
+    }
+    return bar.col;
+  }
+
   function planPieceFall(grid, bar) {
     var d = fallDistance(grid, bar.row, bar.col, bar.len);
     if (!d) return [];
@@ -4631,10 +4650,17 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     // SCIVOLAMENTO: il pezzo trascina i pezzi interi che stanno sopra di lui.
     // Ogni riga e' indipendente: chi trova un ostacolo si ferma, il pezzo
     // scelto continua con lo spazio della sua riga.
-    var rows = slideRows(bar);
+    // l'arcobaleno salta sopra gli altri: nessun limite e nessun pezzo da
+    // trascinare, atterra nel buco libero piu' vicino
+    var jump = freeJolly(idx(bar.row, bar.col)) && bar.len === 1;
+    var rows = jump ? [] : slideRows(bar);
     var own = rowRoom({ row: bar.row, bars: [bar] });
-    if (targetCol < bar.col - own.left) targetCol = bar.col - own.left;
-    if (targetCol > bar.col + own.right) targetCol = bar.col + own.right;
+    if (jump) {
+      targetCol = jollyLand(bar, targetCol);
+    } else {
+      if (targetCol < bar.col - own.left) targetCol = bar.col - own.left;
+      if (targetCol > bar.col + own.right) targetCol = bar.col + own.right;
+    }
     if (targetCol < 0) targetCol = 0;
     if (targetCol > COLS - bar.len) targetCol = COLS - bar.len;
     // lasciato dov'era: nessuna mossa, nessun turno
@@ -5716,8 +5742,10 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     }
 
     // in SCIVOLAMENTO parte la catena dei pezzi appoggiati sopra: durante il
-    // trascinamento si spostano dal vivo, ognuno fino al suo ostacolo
-    var chain = slideRows(bar);
+    // trascinamento si spostano dal vivo, ognuno fino al suo ostacolo.
+    // L'arcobaleno invece va da solo: passa sopra gli altri e va in un buco.
+    var isJolly = freeJolly(idx(bar.row, bar.col)) && bar.len === 1;
+    var chain = isJolly ? [] : slideRows(bar);
     var own = rowRoom({ row: bar.row, bars: [bar] });
     followCells = [];
     followRows = [];
@@ -5732,10 +5760,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       }
     }
 
-    // il JOLLY libero passa sopra gli altri blocchi: arriva ovunque nella riga
-    // e atterra nel primo buco libero che trova. Da ghiacciato no, e in
-    // SCIVOLAMENTO nemmeno: li' scivola con i pezzi sopra.
-    var isJolly = freeJolly(idx(bar.row, bar.col)) && S.mode !== 'slide';
+    // il JOLLY libero passa sopra gli altri blocchi in ogni modalita': arriva
+    // ovunque nella riga e atterra nel primo buco libero che trova. Da
+    // ghiacciato no: vale come un blocco normale.
     var left = isJolly ? 0 : Math.max(0, bar.col - own.left);
     var right = isJolly ? COLS - bar.len : Math.min(COLS - bar.len, bar.col + own.right);
 
@@ -5821,6 +5848,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
 
     // il pezzo resta sollevato (invisibile nella riga) durante lo scatto:
     // quello che si muove e' solo la copia sotto la mano
+    // l'arcobaleno lasciato su un blocco va nel buco libero piu' vicino
+    if (freeJolly(idx(bar.row, bar.col)) && bar.len === 1) target = jollyLand(bar, target);
     var snapX = (target - drag.baseCol) * drag.step;
     el.style.transition = 'transform ' + T.slide + 'ms cubic-bezier(.2,.9,.3,1)';
     el.style.transform = 'translate3d(' + snapX + 'px,0,0)';
@@ -6257,7 +6286,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       '<li>Ogni <b>1000 punti</b> arriva un <b>BLOCCO SCINTILLA</b>: uno solo, dorato e luccicante. Quando la sua riga si chiude <b>esplode</b> e spazza via i blocchi intorno (3x3). Puoi anche farlo scoppiare quando vuoi con un <b>doppio tocco</b> sul blocco: esplode dove si trova, al posto della mossa.</li>' +
       '<li>Il <b>LIVELLO</b> sale con il <b>punteggio</b> (prima soglia 1200, poi sempre pi\u00f9 in l\u00e0) e non si ferma: fino al <b>sesto livello</b> le righe arrivano pi\u00f9 strette e pi\u00f9 dure, oltre la difficolt\u00e0 resta ferma ma il livello continua a salire.</li>' +
       '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>, scelto tra quattro: <b>MARTELLO</b> (toglie un pezzo), <b>RAZZO</b> (toglie tutta la riga), <b>MANO</b> (sposta un blocco in un buco) e <b>PAUSA RIGHE</b> (tre turni senza salita).</li>' +
-      '<li><b>BLOCCO JOLLY</b>: ogni tanto in una riga nuova arriva un blocco arcobaleno; si trascina <b>sopra gli altri</b> e riempie un buco qualsiasi della sua riga. Se per&ograve; &egrave; <b>ghiacciato</b> vale come gli altri blocchi: prima rompi il ghiaccio, poi torna a passare sopra. In <b>SCIVOLAMENTO</b> non passa: scivola con gli altri.</li>' +
+      '<li><b>BLOCCO JOLLY</b>: ogni tanto in una riga nuova arriva un blocco arcobaleno; si trascina <b>sopra gli altri</b> e riempie un buco qualsiasi della sua riga, in ogni modalit&agrave;. In <b>SCIVOLAMENTO</b> passa sopra e non trascina i pezzi appoggiati sopra di lui. Se per&ograve; &egrave; <b>ghiacciato</b> vale come gli altri blocchi: prima rompi il ghiaccio, poi torna a passare sopra.</li>' +
       '<li><b>SCIVOLAMENTO</b> (la modalit&agrave; omonima): quando sposti un pezzo, i <b>pezzi interi appoggiati</b> sopra di lui si spostano con lui, a cascata, riga dopo riga. Ogni riga si ferma al primo ostacolo della sua riga: se un pezzo sopra pu&ograve; fare solo una casella, si ferma l&igrave; mentre il pezzo scelto continua.</li>' +
       '<li><b>SERIE E MEDAGLIE</b>: giocare ogni giorno fa crescere la serie e regala bonus; le medaglie restano per sempre, anche azzerando i record.</li>' +
       '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio; la <b>SFIDA DEL GIORNO</b> segue le regole di ATTACCO ma ha un tentativo al giorno. I record sono separati.</li>' +
