@@ -70,7 +70,8 @@
   var MODES = {
     classic: { label: 'CLASSICA', time: 0 },
     attack: { label: 'ATTACCO 2:00', time: 120000 },
-    daily: { label: 'SFIDA DEL GIORNO', time: 120000 }
+    daily: { label: 'SFIDA DEL GIORNO', time: 120000 },
+    slide: { label: 'SCIVOLAMENTO', time: 0 }
   };
 
   // bonus che si possono tenere da parte: si accumulano partita dopo partita
@@ -110,9 +111,12 @@
 
   // ATTACCO e sfida del giorno vanno a tempo (stesse regole, orologio);
   // CLASSICA finisce quando la pila tocca il soffitto
-  function timedMode() { return S.mode !== 'classic'; }
+  function timedMode() { return S.mode === 'attack' || S.mode === 'daily'; }
   function recKey() {
-    return S.mode === 'classic' ? 'best' : (S.mode === 'daily' ? 'bestDaily' : 'bestAttack');
+    if (S.mode === 'classic') return 'best';
+    if (S.mode === 'daily') return 'bestDaily';
+    if (S.mode === 'slide') return 'bestSlide';
+    return 'bestAttack';
   }
 
   // la sfida del giorno: obiettivo e premio cambiano con la data locale.
@@ -357,7 +361,7 @@
     jolly: new Uint8Array(ROWS * COLS),  // blocco arcobaleno: passa sopra gli altri
     nextSpark: SPARK_EVERY,              // punteggio del prossimo blocco scintilla
     pendingSpark: 0,                     // scintille guadagnate, in attesa di entrare
-    mode: 'classic',            // 'classic' oppure 'attack'
+    mode: 'classic',            // 'classic', 'attack', 'daily' o 'slide'
     time: 0,                    // millisecondi che restano in ATTACCO
     level: 1,
     hasGame: false,
@@ -365,6 +369,7 @@
     best: 0,
     bestAttack: 0,
     bestDaily: 0,
+    bestSlide: 0,
     combo: 0,
     bestCombo: 0,               // combo piu' alta della partita in corso
     rows: 0,                    // righe chiuse nella partita in corso
@@ -411,7 +416,8 @@
       if (o && typeof o.best === 'number') S.best = o.best;
       if (o && typeof o.bestAttack === 'number') S.bestAttack = o.bestAttack;
       if (o && typeof o.bestDaily === 'number') S.bestDaily = o.bestDaily;
-      if (o && (o.mode === 'attack' || o.mode === 'classic')) S.mode = o.mode;
+      if (o && typeof o.bestSlide === 'number') S.bestSlide = o.bestSlide;
+      if (o && (o.mode === 'attack' || o.mode === 'classic' || o.mode === 'slide')) S.mode = o.mode;
       if (o && typeof o.sound === 'boolean') S.sound = o.sound;
       if (o && typeof o.vol === 'number') S.vol = Math.max(0, Math.min(1, o.vol));
       if (o && typeof o.mvol === 'number') S.mvol = Math.max(0, Math.min(1, o.mvol));
@@ -479,6 +485,7 @@
         best: S.best,
         bestAttack: S.bestAttack,
         bestDaily: S.bestDaily,
+        bestSlide: S.bestSlide,
         sound: S.sound,
         vol: S.vol,
         mvol: S.mvol,
@@ -524,6 +531,7 @@
         score: S.score,
         best: S.best,
         bestDaily: S.bestDaily,
+        bestSlide: S.bestSlide,
         combo: S.combo,
         bestCombo: S.bestCombo,
         rows: S.rows,
@@ -569,6 +577,7 @@
       if (typeof o.best === 'number' && o.best > S.best) S.best = o.best;
       if (typeof o.bestAttack === 'number' && o.bestAttack > S.bestAttack) S.bestAttack = o.bestAttack;
       if (typeof o.bestDaily === 'number' && o.bestDaily > S.bestDaily) S.bestDaily = o.bestDaily;
+      if (typeof o.bestSlide === 'number' && o.bestSlide > S.bestSlide) S.bestSlide = o.bestSlide;
       S.combo = o.combo | 0;
       S.bestCombo = Math.max(S.combo, o.bestCombo | 0);
       S.rows = Math.max(0, o.rows | 0);
@@ -587,7 +596,7 @@
       S.nextSpark = typeof o.nextSpark === 'number'
         ? Math.max(SPARK_EVERY, o.nextSpark | 0)
         : (Math.floor(S.score / SPARK_EVERY) + 1) * SPARK_EVERY;
-      S.mode = o.mode === 'daily' ? 'daily' : (o.mode === 'attack' ? 'attack' : 'classic');
+      S.mode = o.mode === 'daily' ? 'daily' : (o.mode === 'attack' ? 'attack' : (o.mode === 'slide' ? 'slide' : 'classic'));
       S.time = typeof o.time === 'number' ? Math.max(0, o.time | 0) : MODES[S.mode].time;
       // una vecchia partita a tempo puo' avere blocchi a due colpi salvati:
       // li' non ci sono, quindi tornano blocchi normali
@@ -1579,6 +1588,50 @@
     return d;
   }
 
+  /* ---------------- scivolamento completo ---------------- */
+  // in SCIVOLAMENTO il pezzo trascina i pezzi INTERI che stanno sopra di lui,
+  // nelle sue colonne. Un pezzo conta se anche un solo suo blocco e' sopra il
+  // pezzo mosso: cosi' un pezzo orizzontale non si spezza mai in due.
+  function slideMates(bar) {
+    var out = [];
+    if (S.mode !== 'slide') return out;
+    for (var i = 0; i < S.bars.length; i++) {
+      var b = S.bars[i];
+      if (b.id === bar.id || b.row >= bar.row) continue;
+      if (b.col + b.len - 1 < bar.col || b.col > bar.col + bar.len - 1) continue;
+      out.push(b);
+    }
+    return out;
+  }
+
+  // di quante caselle puo' scorrere il gruppo: vale il piu' stretto di tutti
+  function slideFree(bar, mates) {
+    var all = [bar].concat(mates || []);
+    var moving = {};
+    var i, k, j;
+    for (i = 0; i < all.length; i++) {
+      for (k = 0; k < all[i].len; k++) moving[idx(all[i].row, all[i].col + k)] = 1;
+    }
+    var left = COLS, right = COLS;
+    for (i = 0; i < all.length; i++) {
+      var b = all[i];
+      var l = 0, r = 0;
+      while (b.col - l - 1 >= 0) {
+        j = idx(b.row, b.col - l - 1);
+        if (S.cellColor[j] && !moving[j]) break;
+        l++;
+      }
+      while (b.col + b.len + r < COLS) {
+        j = idx(b.row, b.col + b.len + r);
+        if (S.cellColor[j] && !moving[j]) break;
+        r++;
+      }
+      if (l < left) left = l;
+      if (r < right) right = r;
+    }
+    return { left: left, right: right };
+  }
+
   function planPieceFall(grid, bar) {
     var d = fallDistance(grid, bar.row, bar.col, bar.len);
     if (!d) return [];
@@ -2440,59 +2493,76 @@
 
   async function commitMove(bar, targetCol) {
     if (S.over) return false;
+    // SCIVOLAMENTO: il pezzo trascina i pezzi interi che stanno sopra di lui.
+    // La distanza si ferma al primo ostacolo di chiunque sia nel gruppo.
+    var mates = slideMates(bar);
+    if (mates.length) {
+      var lim = slideFree(bar, mates);
+      if (targetCol < bar.col - lim.left) targetCol = bar.col - lim.left;
+      if (targetCol > bar.col + lim.right) targetCol = bar.col + lim.right;
+      if (targetCol < 0) targetCol = 0;
+      if (targetCol > COLS - bar.len) targetCol = COLS - bar.len;
+    }
     // lasciato dov'era: nessuna mossa, nessun turno
-    if (targetCol === bar.col) { S.busy = false; return false; }
+    if (targetCol === bar.col) { S.busy = false; clearFollow(); return false; }
     S.busy = true;
     var g = S.gen;
-    var row = bar.row;
-    var len = bar.len;
+    var d = targetCol - bar.col;
 
-    // il JOLLY passa sopra gli altri blocchi, ma atterra solo sul vuoto:
-    // qui si controlla che la destinazione sia libera (o del pezzo stesso)
-    var ownId = S.cellBar[idx(row, bar.col)];
-    for (var z = 0; z < len; z++) {
-      var dest = idx(row, targetCol + z);
-      if (S.cellColor[dest] && S.cellBar[dest] !== ownId) {
-        S.busy = false;
-        sfxBad();
-        showToast('Casella occupata: il JOLLY entra solo nel vuoto');
-        return false;
+    var moveBars = [bar].concat(mates);
+    var moving = {};
+    var bq, kq;
+    for (bq = 0; bq < moveBars.length; bq++) {
+      for (kq = 0; kq < moveBars[bq].len; kq++) {
+        moving[idx(moveBars[bq].row, moveBars[bq].col + kq)] = 1;
+      }
+    }
+    // ogni destinazione deve essere libera (o lasciata libera da uno del gruppo)
+    for (bq = 0; bq < moveBars.length; bq++) {
+      for (kq = 0; kq < moveBars[bq].len; kq++) {
+        var dz = idx(moveBars[bq].row, moveBars[bq].col + d + kq);
+        if (S.cellColor[dz] && !moving[dz]) {
+          S.busy = false;
+          clearFollow();
+          sfxBad();
+          showToast('Casella occupata');
+          return false;
+        }
       }
     }
 
-    // 1) il pezzo si sposta nella sua riga. Lo stato cambia senza fade: il
-    //    pezzo era gia' li' sotto la mano (la copia trascinata), quindi non
-    //    deve comparire con una dissolvenza.
+    // 1) pezzo e gruppo si spostano insieme. Lo stato cambia senza fade: erano
+    //    gia' li' sotto la mano (la copia trascinata e i blocchi spostati dal vivo).
     instant(function () {
-      var colors = [];
-      var hps = [];
-      var ids = [];
-      var sps = [];
-      var jys = [];
-      for (var k = 0; k < len; k++) {
-        var src = idx(row, bar.col + k);
-        colors.push(S.cellColor[src]);
-        hps.push(S.hp[src]);
-        ids.push(S.cellId[src]);
-        sps.push(S.spark[src]);
-        jys.push(S.jolly[src]);
+      var items = [];
+      for (var b1 = 0; b1 < moveBars.length; b1++) {
+        var bb = moveBars[b1];
+        for (var k1 = 0; k1 < bb.len; k1++) {
+          var src = idx(bb.row, bb.col + k1);
+          items.push({
+            from: src, to: idx(bb.row, bb.col + d + k1),
+            color: S.cellColor[src], hp: S.hp[src], id: S.cellId[src],
+            sp: S.spark[src], jy: S.jolly[src]
+          });
+        }
       }
-      for (var k2 = 0; k2 < len; k2++) {
-        var cl = idx(row, bar.col + k2);
-        S.cellColor[cl] = 0;
-        S.hp[cl] = 0;
-        S.cellId[cl] = 0;
-        S.spark[cl] = 0;
-        S.jolly[cl] = 0;
+      for (var i1 = 0; i1 < items.length; i1++) {
+        var f1 = items[i1].from;
+        S.cellColor[f1] = 0;
+        S.hp[f1] = 0;
+        S.cellId[f1] = 0;
+        S.spark[f1] = 0;
+        S.jolly[f1] = 0;
       }
-      for (var k3 = 0; k3 < len; k3++) {
-        var ds = idx(row, targetCol + k3);
-        S.cellColor[ds] = colors[k3];
-        S.hp[ds] = hps[k3];
-        S.cellId[ds] = ids[k3];
-        S.spark[ds] = sps[k3];
-        S.jolly[ds] = jys[k3];
+      for (var i2 = 0; i2 < items.length; i2++) {
+        var t1 = items[i2].to;
+        S.cellColor[t1] = items[i2].color;
+        S.hp[t1] = items[i2].hp;
+        S.cellId[t1] = items[i2].id;
+        S.spark[t1] = items[i2].sp;
+        S.jolly[t1] = items[i2].jy;
       }
+      clearFollow();
       reindex();
       paint();
     });
@@ -2906,6 +2976,7 @@
   }
 
   function clearFx() {
+    clearFollow();
     fx.clear();
     var nodes = boardEl.querySelectorAll('.fly, .burst');
     for (var i = 0; i < nodes.length; i++) {
@@ -3379,6 +3450,25 @@
     return null;
   }
 
+  // blocchi che si muovono insieme al pezzo trascinato (solo SCIVOLAMENTO):
+  // durante il trascinamento si spostano dal vivo, a fine mossa si azzerano
+  var followCells = [];
+  function clearFollow() {
+    for (var i = 0; i < followCells.length; i++) {
+      var el = cells[followCells[i]];
+      el.style.transition = '';
+      el.style.transform = '';
+    }
+    followCells = [];
+  }
+  function shiftFollow(dx) {
+    for (var i = 0; i < followCells.length; i++) {
+      var el = cells[followCells[i]];
+      el.style.transition = 'none';
+      el.style.transform = dx ? 'translate3d(' + dx + 'px,0,0)' : '';
+    }
+  }
+
   function clearDragMarks() {
     if (!drag) return;
     for (var i = 0; i < drag.marks.length; i++) {
@@ -3445,13 +3535,27 @@
       cells[idx(bar.row, bar.col + j)].classList.add('lifted');
     }
 
+    // in SCIVOLAMENTO i pezzi interi sopra partono con lui: si raccolgono qui
+    // e si spostano dal vivo mentre trascini
+    var mates = slideMates(bar);
+    followCells = [];
+    for (var mq = 0; mq < mates.length; mq++) {
+      for (var mk = 0; mk < mates[mq].len; mk++) {
+        followCells.push(idx(mates[mq].row, mates[mq].col + mk));
+      }
+    }
+
     // il JOLLY libero passa sopra gli altri blocchi: arriva ovunque nella riga
-    // e atterra nel primo buco libero che trova. Da ghiacciato no: prima si
-    // rompe il ghiaccio, come per qualsiasi altro blocco.
-    var isJolly = freeJolly(idx(bar.row, bar.col));
+    // e atterra nel primo buco libero che trova. Da ghiacciato no, e in
+    // SCIVOLAMENTO nemmeno: li' scivola con i pezzi sopra.
+    var isJolly = freeJolly(idx(bar.row, bar.col)) && S.mode !== 'slide';
     var left = isJolly ? 0 : bar.col;
     var right = isJolly ? COLS - bar.len : bar.col;
-    if (!isJolly) {
+    if (mates.length) {
+      var lim = slideFree(bar, mates);
+      left = Math.max(0, bar.col - lim.left);
+      right = Math.min(COLS - bar.len, bar.col + lim.right);
+    } else if (!isJolly) {
       while (left > 0 && !S.cellColor[idx(bar.row, left - 1)]) left--;
       while (right + bar.len < COLS && !S.cellColor[idx(bar.row, right + bar.len)]) right++;
     }
@@ -3492,6 +3596,7 @@
     var col = drag.baseCol + Math.round((x - drag.baseX) / drag.step);
     if (col < drag.left) col = drag.left;
     if (col > drag.right) col = drag.right;
+    if (followCells.length) shiftFollow((col - drag.baseCol) * drag.step);
     if (col !== drag.target) {
       drag.target = col;
       paintDragMarks();
@@ -3501,6 +3606,7 @@
   function finishDragVisual() {
     if (drag && drag.el && drag.el.parentNode) drag.el.parentNode.removeChild(drag.el);
     for (var i = 0; i < cells.length; i++) cells[i].classList.remove('lifted');
+    clearFollow();
     if (drag) clearDragMarks();
     drag = null;
     window.removeEventListener('pointermove', onDragMove);
@@ -3721,23 +3827,51 @@
 
   // cambio modalita': vale per le partite nuove, quindi la partita in corso
   // si chiude (si chiede prima, se c'e')
-  function switchMode() {
-    S.mode = S.mode === 'attack' ? 'classic' : 'attack';
-    S.time = MODES[S.mode].time;
+  var pendingMode = 'classic';
+  var MODE_LIST = [
+    { k: 'classic', d: 'si va avanti finche la pila non tocca il soffitto' },
+    { k: 'attack', d: 'due minuti di orologio, conta il punteggio' },
+    { k: 'slide', d: 'i pezzi sopra scivolano con quello che muovi' }
+  ];
+
+  function showModePick() {
+    var out = '<h2>MODALIT&Agrave;</h2>';
+    for (var i = 0; i < MODE_LIST.length; i++) {
+      var m = MODE_LIST[i];
+      var on = S.mode === m.k;
+      out += '<button class="set-row" data-act="pick' + m.k + '">' +
+        '<span class="set-txt"><b>' + MODES[m.k].label + '</b><small>' + m.d + '</small></span>' +
+        '<span class="set-st' + (on ? ' on' : '') + '">' + (on ? 'ATTIVA' : 'SCEGLI') + '</span>' +
+      '</button>';
+    }
+    out += '<button class="btn" data-act="menu">ANNULLA</button>';
+    showSheet(out, 'gameover');
+  }
+
+  function setMode(m) {
+    S.mode = m;
+    S.time = MODES[m].time;
     S.hasGame = false;
     clearGame();
     stopClock();
     saveStore();
     updateBest();
     renderTimer();
+    renderHold();
     showMenu();
+    showToast(MODES[m].label + ' \u00b7 nuova partita');
+  }
+
+  function askMode(m) {
+    if (m === S.mode) { showMenu(); return; }
+    if (S.hasGame && !S.over) { pendingMode = m; showModeConfirm(); return; }
+    setMode(m);
   }
 
   function showModeConfirm() {
-    var next = S.mode === 'attack' ? 'classic' : 'attack';
     showSheet(
       '<h2>CAMBIA MODALITA</h2>' +
-      '<p class="ask">Passi a <b>' + MODES[next].label + '</b> e la partita in corso viene <b>cancellata</b>.<br>' +
+      '<p class="ask">Passi a <b>' + MODES[pendingMode].label + '</b> e la partita in corso viene <b>cancellata</b>.<br>' +
       S.score + ' punti &middot; livello ' + S.level + ' &middot; ' + S.turn + ' turni</p>' +
       '<button class="btn danger" data-act="modeYes">SI, CAMBIA</button>' +
       '<button class="btn" data-act="menu">ANNULLA</button>',
@@ -3785,7 +3919,7 @@
         : '<p class="ask">Nessuna partita registrata: gioca la prima.</p>') +
       '<button class="btn ghost" data-act="medals">MEDAGLIE ' + S.medals.length + '/' + MEDAL_DEFS.length +
         '<small>traguardi permanenti</small></button>' +
-      '<button class="btn ghost" data-act="resetAsk">AZZERA I RECORD<small>classica &middot; attacco &middot; sfida</small></button>' +
+      '<button class="btn ghost" data-act="resetAsk">AZZERA I RECORD<small>tutte le modalit&agrave;</small></button>' +
       '<button class="btn primary" data-act="menu">TORNA AL MENU</button>',
       'gameover'
     );
@@ -3795,9 +3929,9 @@
   function showResetConfirm() {
     showSheet(
       '<h2>AZZERARE I RECORD?</h2>' +
-      '<p class="ask">Spariscono i primati delle tre modalit&agrave;:<br>' +
+      '<p class="ask">Spariscono i primati delle quattro modalit&agrave;:<br>' +
         '<b>CLASSICA</b> ' + S.best + ' &middot; <b>ATTACCO</b> ' + S.bestAttack +
-        ' &middot; <b>SFIDA</b> ' + S.bestDaily + '</p>' +
+        ' &middot; <b>SCIVOLAMENTO</b> ' + S.bestSlide + ' &middot; <b>SFIDA</b> ' + S.bestDaily + '</p>' +
       '<p class="ask">Partite, statistiche e portachiavi <b>restano</b>.<br>' +
         'I record azzerati <b>non si recuperano</b>.</p>' +
       '<button class="btn danger" data-act="resetYes">SI, AZZERA I RECORD</button>' +
@@ -3812,6 +3946,7 @@
     S.best = 0;
     S.bestAttack = 0;
     S.bestDaily = 0;
+    S.bestSlide = 0;
     S.beatRecord = false;
     S.prevRecord = 0;
     saveStore();
@@ -3942,7 +4077,8 @@
       '<li>Ogni <b>1000 punti</b> arriva un <b>BLOCCO SCINTILLA</b>: uno solo, dorato e luccicante. Quando la sua riga si chiude <b>esplode</b> e spazza via i blocchi intorno (3x3). Puoi anche farlo scoppiare quando vuoi con un <b>doppio tocco</b> sul blocco: esplode dove si trova, al posto della mossa.</li>' +
       '<li>Il <b>LIVELLO</b> sale con il <b>punteggio</b> (prima soglia 1200, poi sempre pi\u00f9 in l\u00e0) e non si ferma: fino al <b>sesto livello</b> le righe arrivano pi\u00f9 strette e pi\u00f9 dure, oltre la difficolt\u00e0 resta ferma ma il livello continua a salire.</li>' +
       '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>, scelto tra quattro: <b>MARTELLO</b> (toglie un pezzo), <b>RAZZO</b> (toglie tutta la riga), <b>MANO</b> (sposta un blocco in un buco) e <b>PAUSA RIGHE</b> (tre turni senza salita).</li>' +
-      '<li><b>BLOCCO JOLLY</b>: ogni tanto in una riga nuova arriva un blocco arcobaleno; si trascina <b>sopra gli altri</b> e riempie un buco qualsiasi della sua riga. Se per&ograve; &egrave; <b>ghiacciato</b> vale come gli altri blocchi: prima rompi il ghiaccio, poi torna a passare sopra.</li>' +
+      '<li><b>BLOCCO JOLLY</b>: ogni tanto in una riga nuova arriva un blocco arcobaleno; si trascina <b>sopra gli altri</b> e riempie un buco qualsiasi della sua riga. Se per&ograve; &egrave; <b>ghiacciato</b> vale come gli altri blocchi: prima rompi il ghiaccio, poi torna a passare sopra. In <b>SCIVOLAMENTO</b> non passa: scivola con gli altri.</li>' +
+      '<li><b>SCIVOLAMENTO</b> (la modalit&agrave; omonima): quando sposti un pezzo, i <b>pezzi interi</b> che stanno sopra di lui, nelle sue colonne, si spostano con lui. Lo scorrimento si ferma al primo ostacolo: se uno sopra pu&ograve; fare solo una casella, nessuno va oltre.</li>' +
       '<li><b>SERIE E MEDAGLIE</b>: giocare ogni giorno fa crescere la serie e regala bonus; le medaglie restano per sempre, anche azzerando i record.</li>' +
       '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio; la <b>SFIDA DEL GIORNO</b> segue le regole di ATTACCO ma ha un tentativo al giorno. I record sono separati.</li>' +
       '<li><b>MISSIONI DEL GIORNO</b>: tre traguardi che restano uguali fino a mezzanotte (righe da chiudere, combo, punti in una partita, scintille...). Ognuno mette subito <b>+1 MARTELLO o RAZZO</b> nel portachiavi: si controllano dal menu, nella riga <b>MISSIONI DEL GIORNO</b>.</li>' +
@@ -3998,12 +4134,11 @@
     if (act === 'resetAsk') { showResetConfirm(); return; }
     if (act === 'resetYes') { resetRecords(); return; }
     if (act === 'missions') { showMissions(); return; }
-    if (act === 'mode') {
-      if (S.hasGame && !S.over) { showModeConfirm(); return; }
-      switchMode();
-      return;
-    }
-    if (act === 'modeYes') { switchMode(); return; }
+    if (act === 'mode') { showModePick(); return; }
+    if (act === 'pickclassic') { askMode('classic'); return; }
+    if (act === 'pickattack') { askMode('attack'); return; }
+    if (act === 'pickslide') { askMode('slide'); return; }
+    if (act === 'modeYes') { setMode(pendingMode); return; }
     if (act === 'back' || act === 'menu') { showMenu(); return; }
     if (act === 'settings') { showSettings(); return; }
     if (act === 'sound') {
@@ -4172,6 +4307,9 @@
       perfectClear: perfectClear,
       markSpecial: markSpecial,
       freeJolly: freeJolly,
+      slideMates: slideMates,
+      slideFree: slideFree,
+      setMode: function (m) { S.mode = MODES[m] ? m : 'classic'; S.time = MODES[S.mode].time; },
       audioState: function () { return AC ? AC.state : 'none'; },
       musicSet: musicSet,
       musicStop: musicStop,
