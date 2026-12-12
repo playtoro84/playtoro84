@@ -648,7 +648,11 @@
         wet.connect(master);
         noiseBuf = noiseBuffer(2);
       }
-      if (AC.state === 'suspended' && AC.resume) AC.resume();
+      // su iOS il contesto puo' restare "interrupted" (telefonata, app in
+      // fondo, blocco schermo): non basta controllare "suspended"
+      if (AC.state !== 'running' && AC.resume) {
+        try { AC.resume(); } catch (e) { /* riprova al prossimo tocco */ }
+      }
       return AC;
     } catch (e) { return null; }
   }
@@ -976,6 +980,10 @@
   function musicTick() {
     var ac = audioRaw();
     if (!ac || !MUS.gain) return;
+    // se il contesto e' stato in pausa (telefonata, app in fondo) il clock
+    // della musica e' rimasto indietro: si riallinea invece di suonare
+    // una raffica di note vecchie
+    if (MUS.at < ac.currentTime - 0.2) MUS.at = ac.currentTime + 0.08;
     var guard = 0;
     while (MUS.at < ac.currentTime + 0.4 && guard++ < 10) {
       musBar(MUS.step, MUS.at);
@@ -1037,10 +1045,24 @@
     } catch (e) { /* ignora */ }
   }
 
-  // la musica parte al primo tocco (i browser bloccano l'audio automatico)
+  // la musica parte al primo tocco (i browser bloccano l'audio automatico).
+  // Ogni tocco riprova anche a sbloccare il contesto: se iOS lo ha messo in
+  // pausa mentre l'app era in fondo, senza questo la musica restava muta
+  // finche' non si spegneva e riaccendeva dalle impostazioni.
   var musicBooted = false;
+  function resumeAudio() {
+    var ac = audioRaw();
+    if (ac && ac.state !== 'running' && ac.resume) {
+      try { ac.resume(); } catch (e) { /* ignora */ }
+    }
+    return ac;
+  }
   function bootMusic() {
-    if (musicBooted) return;
+    resumeAudio();
+    if (musicBooted) {
+      if (S.music && !MUS.timer) musicStart();
+      return;
+    }
     musicBooted = true;
     if (S.music) musicStart();
   }
@@ -1092,7 +1114,9 @@
         c.classList.add('filled');
         c.classList.toggle('hard', S.hp[i] === 2);
         c.classList.toggle('spark', S.spark[i] === 1);
-        c.classList.toggle('jolly', S.jolly[i] === 1);
+        // il ghiaccio spegne l'arcobaleno: finche' e' ghiacciato il jolly
+        // vale come un blocco normale e non passa sopra gli altri
+        c.classList.toggle('jolly', freeJolly(i));
         c.style.setProperty('--c', COLORS[v - 1]);
       } else {
         c.classList.remove('filled', 'hard', 'spark', 'jolly');
@@ -1830,6 +1854,12 @@
      essere un pezzo da UN blocco, altrimenti trascinarlo romperebbe la regola
      "il pezzo cade intero"; se la riga non ha pezzi singoli, l'ultimo blocco di
      un pezzo si stacca apposta. */
+  // il blocco arcobaleno passa sopra gli altri solo se non e' ghiacciato:
+  // il ghiaccio (hp 2) lo riporta alle regole normali
+  function freeJolly(i) {
+    return S.jolly[i] === 1 && (S.hp[i] | 0) < 2;
+  }
+
   function markSpecial(parts) {
     if (!parts.length || Math.random() > SPECIAL_CHANCE) return;
     var singles = [];
@@ -3404,7 +3434,7 @@
       else blk.style.borderRightWidth = '2px';
       blk.style.setProperty('--c', COLORS[bar.color - 1]);
       if (S.spark[idx(bar.row, bar.col + k)]) blk.classList.add('spark');
-      if (S.jolly[idx(bar.row, bar.col + k)]) blk.classList.add('jolly');
+      if (freeJolly(idx(bar.row, bar.col + k))) blk.classList.add('jolly');
       el.appendChild(blk);
     }
     el.style.left = base.left + 'px';
@@ -3415,9 +3445,10 @@
       cells[idx(bar.row, bar.col + j)].classList.add('lifted');
     }
 
-    // il JOLLY passa sopra gli altri blocchi: arriva ovunque nella riga e
-    // atterra nel primo buco libero che trova
-    var isJolly = S.jolly[idx(bar.row, bar.col)] === 1;
+    // il JOLLY libero passa sopra gli altri blocchi: arriva ovunque nella riga
+    // e atterra nel primo buco libero che trova. Da ghiacciato no: prima si
+    // rompe il ghiaccio, come per qualsiasi altro blocco.
+    var isJolly = freeJolly(idx(bar.row, bar.col));
     var left = isJolly ? 0 : bar.col;
     var right = isJolly ? COLS - bar.len : bar.col;
     if (!isJolly) {
@@ -3911,7 +3942,7 @@
       '<li>Ogni <b>1000 punti</b> arriva un <b>BLOCCO SCINTILLA</b>: uno solo, dorato e luccicante. Quando la sua riga si chiude <b>esplode</b> e spazza via i blocchi intorno (3x3). Puoi anche farlo scoppiare quando vuoi con un <b>doppio tocco</b> sul blocco: esplode dove si trova, al posto della mossa.</li>' +
       '<li>Il <b>LIVELLO</b> sale con il <b>punteggio</b> (prima soglia 1200, poi sempre pi\u00f9 in l\u00e0) e non si ferma: fino al <b>sesto livello</b> le righe arrivano pi\u00f9 strette e pi\u00f9 dure, oltre la difficolt\u00e0 resta ferma ma il livello continua a salire.</li>' +
       '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>, scelto tra quattro: <b>MARTELLO</b> (toglie un pezzo), <b>RAZZO</b> (toglie tutta la riga), <b>MANO</b> (sposta un blocco in un buco) e <b>PAUSA RIGHE</b> (tre turni senza salita).</li>' +
-      '<li><b>BLOCCO JOLLY</b>: ogni tanto in una riga nuova arriva un blocco arcobaleno; si trascina <b>sopra gli altri</b> e riempie un buco qualsiasi della sua riga.</li>' +
+      '<li><b>BLOCCO JOLLY</b>: ogni tanto in una riga nuova arriva un blocco arcobaleno; si trascina <b>sopra gli altri</b> e riempie un buco qualsiasi della sua riga. Se per&ograve; &egrave; <b>ghiacciato</b> vale come gli altri blocchi: prima rompi il ghiaccio, poi torna a passare sopra.</li>' +
       '<li><b>SERIE E MEDAGLIE</b>: giocare ogni giorno fa crescere la serie e regala bonus; le medaglie restano per sempre, anche azzerando i record.</li>' +
       '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio; la <b>SFIDA DEL GIORNO</b> segue le regole di ATTACCO ma ha un tentativo al giorno. I record sono separati.</li>' +
       '<li><b>MISSIONI DEL GIORNO</b>: tre traguardi che restano uguali fino a mezzanotte (righe da chiudere, combo, punti in una partita, scintille...). Ognuno mette subito <b>+1 MARTELLO o RAZZO</b> nel portachiavi: si controllano dal menu, nella riga <b>MISSIONI DEL GIORNO</b>.</li>' +
@@ -4050,12 +4081,18 @@
     if (document.hidden) {
       saveGame();
       musicStop();
-    } else if (S.music && musicBooted) {
-      musicStart();
+    } else {
+      // al ritorno in primo piano il contesto puo' essere ancora in pausa:
+      // si riprova a sbloccarlo e la musica riparte da sola
+      resumeAudio();
+      if (S.music && musicBooted) musicStart();
     }
   });
-  // i browser bloccano l'audio prima di un tocco: si parte al primo tocco
+  // i browser bloccano l'audio prima di un tocco: si parte al primo tocco e
+  // ogni tocco riprova a sbloccare il contesto
   document.addEventListener('pointerdown', bootMusic, { passive: true });
+  document.addEventListener('touchstart', bootMusic, { passive: true });
+  document.addEventListener('keydown', bootMusic);
 
   loadStore();
   var restored = loadGame();
@@ -4134,7 +4171,10 @@
       useHand: useHand,
       perfectClear: perfectClear,
       markSpecial: markSpecial,
+      freeJolly: freeJolly,
+      audioState: function () { return AC ? AC.state : 'none'; },
       musicSet: musicSet,
+      musicStop: musicStop,
       musicOn: function () { return !!MUS.timer; },
       musicGain: function () { return MUS.gain ? MUS.gain.gain.value : 0; },
       sfxGain: function () { return master ? master.gain.value : 0; },
