@@ -1,4 +1,4 @@
-<!-- Pixel Rows 1.55 - versione HTML autonoma (CSS e JS dentro il file).
+<!-- Pixel Rows 1.56 - versione HTML autonoma (CSS e JS dentro il file).
      Stesso gioco dell'APK: apri questo file in Safari su iPhone/iPad
      oppure condividilo per mail/AirDrop. Nessuna connessione richiesta. -->
 <!DOCTYPE html>
@@ -7,7 +7,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#f7f3ea" />
-<meta name="app-version" content="1.55" />
+<meta name="app-version" content="1.56" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Pixel Rows</title>
@@ -3671,32 +3671,46 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     return out;
   }
 
-  // di quante caselle puo' scorrere il gruppo: vale il piu' stretto di tutti
-  function slideFree(bar, mates) {
+  // limiti di scorrimento riga per riga: ogni riga e' indipendente. Il pezzo
+  // scelto usa lo spazio della sua riga; i pezzi sopra usano lo spazio della
+  // loro e si fermano al primo ostacolo, anche se il pezzo scelto continua.
+  function slideLimits(bar, mates) {
+    var out = {};
     var all = [bar].concat(mates || []);
-    var moving = {};
     var i, k, j;
     for (i = 0; i < all.length; i++) {
-      for (k = 0; k < all[i].len; k++) moving[idx(all[i].row, all[i].col + k)] = 1;
-    }
-    var left = COLS, right = COLS;
-    for (i = 0; i < all.length; i++) {
       var b = all[i];
-      var l = 0, r = 0;
-      while (b.col - l - 1 >= 0) {
-        j = idx(b.row, b.col - l - 1);
-        if (S.cellColor[j] && !moving[j]) break;
-        l++;
-      }
-      while (b.col + b.len + r < COLS) {
-        j = idx(b.row, b.col + b.len + r);
-        if (S.cellColor[j] && !moving[j]) break;
-        r++;
-      }
-      if (l < left) left = l;
-      if (r < right) right = r;
+      var row = out[b.row];
+      if (!row) row = out[b.row] = { bars: [], mov: {}, left: COLS, right: COLS };
+      row.bars.push(b);
+      for (k = 0; k < b.len; k++) row.mov[idx(b.row, b.col + k)] = 1;
     }
-    return { left: left, right: right };
+    for (var key in out) {
+      var r = out[key];
+      for (i = 0; i < r.bars.length; i++) {
+        var bb = r.bars[i];
+        var l = 0, rt = 0;
+        while (bb.col - l - 1 >= 0) {
+          j = idx(bb.row, bb.col - l - 1);
+          if (S.cellColor[j] && !r.mov[j]) break;
+          l++;
+        }
+        while (bb.col + bb.len + rt < COLS) {
+          j = idx(bb.row, bb.col + bb.len + rt);
+          if (S.cellColor[j] && !r.mov[j]) break;
+          rt++;
+        }
+        if (l < r.left) r.left = l;
+        if (rt < r.right) r.right = rt;
+      }
+    }
+    return out;
+  }
+
+  // spazio del solo pezzo scelto, nella sua riga
+  function slideFree(bar, mates) {
+    var lim = slideLimits(bar, mates)[bar.row];
+    return { left: lim ? lim.left : 0, right: lim ? lim.right : COLS };
   }
 
   function planPieceFall(grid, bar) {
@@ -4578,33 +4592,43 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   async function commitMove(bar, targetCol) {
     if (S.over) return false;
     // SCIVOLAMENTO: il pezzo trascina i pezzi interi che stanno sopra di lui.
-    // La distanza si ferma al primo ostacolo di chiunque sia nel gruppo.
+    // Ogni riga e' indipendente: chi trova un ostacolo si ferma, il pezzo
+    // scelto continua con lo spazio della sua riga.
     var mates = slideMates(bar);
-    if (mates.length) {
-      var lim = slideFree(bar, mates);
-      if (targetCol < bar.col - lim.left) targetCol = bar.col - lim.left;
-      if (targetCol > bar.col + lim.right) targetCol = bar.col + lim.right;
-      if (targetCol < 0) targetCol = 0;
-      if (targetCol > COLS - bar.len) targetCol = COLS - bar.len;
-    }
+    var lims = slideLimits(bar, mates);
+    var own = lims[bar.row];
+    if (targetCol < bar.col - own.left) targetCol = bar.col - own.left;
+    if (targetCol > bar.col + own.right) targetCol = bar.col + own.right;
+    if (targetCol < 0) targetCol = 0;
+    if (targetCol > COLS - bar.len) targetCol = COLS - bar.len;
     // lasciato dov'era: nessuna mossa, nessun turno
     if (targetCol === bar.col) { S.busy = false; clearFollow(); return false; }
     S.busy = true;
     var g = S.gen;
     var d = targetCol - bar.col;
 
-    var moveBars = [bar].concat(mates);
+    // ogni barra del gruppo prende la sua distanza: uguale al pezzo scelto se
+    // ha spazio, altrimenti solo fino al suo ostacolo. Chi non si muove resta
+    // dov'e' e non ferma nessuno.
+    var moveBars = [{ bar: bar, shift: d }];
+    for (var mq = 0; mq < mates.length; mq++) {
+      var ml = lims[mates[mq].row];
+      var mo = d > 0 ? Math.min(d, ml.right) : Math.max(d, -ml.left);
+      if (mo) moveBars.push({ bar: mates[mq], shift: mo });
+    }
+
     var moving = {};
     var bq, kq;
     for (bq = 0; bq < moveBars.length; bq++) {
-      for (kq = 0; kq < moveBars[bq].len; kq++) {
-        moving[idx(moveBars[bq].row, moveBars[bq].col + kq)] = 1;
+      for (kq = 0; kq < moveBars[bq].bar.len; kq++) {
+        moving[idx(moveBars[bq].bar.row, moveBars[bq].bar.col + kq)] = 1;
       }
     }
     // ogni destinazione deve essere libera (o lasciata libera da uno del gruppo)
     for (bq = 0; bq < moveBars.length; bq++) {
-      for (kq = 0; kq < moveBars[bq].len; kq++) {
-        var dz = idx(moveBars[bq].row, moveBars[bq].col + d + kq);
+      var sh = moveBars[bq].shift;
+      for (kq = 0; kq < moveBars[bq].bar.len; kq++) {
+        var dz = idx(moveBars[bq].bar.row, moveBars[bq].bar.col + sh + kq);
         if (S.cellColor[dz] && !moving[dz]) {
           S.busy = false;
           clearFollow();
@@ -4620,11 +4644,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     instant(function () {
       var items = [];
       for (var b1 = 0; b1 < moveBars.length; b1++) {
-        var bb = moveBars[b1];
+        var bb = moveBars[b1].bar;
+        var sh1 = moveBars[b1].shift;
         for (var k1 = 0; k1 < bb.len; k1++) {
           var src = idx(bb.row, bb.col + k1);
           items.push({
-            from: src, to: idx(bb.row, bb.col + d + k1),
+            from: src, to: idx(bb.row, bb.col + sh1 + k1),
             color: S.cellColor[src], hp: S.hp[src], id: S.cellId[src],
             sp: S.spark[src], jy: S.jolly[src]
           });
@@ -5539,27 +5564,36 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   var followCells = [];
   function clearFollow() {
     for (var i = 0; i < followCells.length; i++) {
-      var el = cells[followCells[i]];
+      var el = cells[followCells[i].i];
       el.style.transition = '';
       el.style.transform = '';
     }
     followCells = [];
   }
+  // ogni blocco che segue ha il suo limite in pixel: chi e' fermo dopo una
+  // casella si ferma li' mentre il pezzo scelto va avanti
+  function followX(f, dx) {
+    return dx < f.min ? f.min : dx > f.max ? f.max : dx;
+  }
   // i blocchi che seguono si muovono a pixel, con la stessa morbidezza del
   // pezzo in mano: niente scatti da una casella all'altra
   function shiftFollow(dx) {
     for (var i = 0; i < followCells.length; i++) {
-      var el = cells[followCells[i]];
+      var f = followCells[i];
+      var v = followX(f, dx);
+      var el = cells[f.i];
       el.style.transition = 'transform 0.08s linear';
-      el.style.transform = dx ? 'translate3d(' + dx + 'px,0,0)' : '';
+      el.style.transform = v ? 'translate3d(' + v + 'px,0,0)' : '';
     }
   }
-  // a fine trascinamento il gruppo scatta nella casella come il pezzo scelto
+  // a fine trascinamento ogni riga scatta nella sua casella come il pezzo scelto
   function snapFollow(dx, ms) {
     for (var i = 0; i < followCells.length; i++) {
-      var el = cells[followCells[i]];
+      var f = followCells[i];
+      var v = followX(f, dx);
+      var el = cells[f.i];
       el.style.transition = 'transform ' + ms + 'ms cubic-bezier(.2,.9,.3,1)';
-      el.style.transform = dx ? 'translate3d(' + dx + 'px,0,0)' : '';
+      el.style.transform = v ? 'translate3d(' + v + 'px,0,0)' : '';
     }
   }
 
@@ -5630,12 +5664,20 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     }
 
     // in SCIVOLAMENTO i pezzi interi sopra partono con lui: si raccolgono qui
-    // e si spostano dal vivo mentre trascini
+    // e si spostano dal vivo mentre trascini. Ognuno ha il suo limite: chi e'
+    // bloccato si ferma, senza fermare il pezzo scelto.
     var mates = slideMates(bar);
+    var lims = slideLimits(bar, mates);
+    var own = lims[bar.row];
     followCells = [];
     for (var mq = 0; mq < mates.length; mq++) {
+      var mr = lims[mates[mq].row];
       for (var mk = 0; mk < mates[mq].len; mk++) {
-        followCells.push(idx(mates[mq].row, mates[mq].col + mk));
+        followCells.push({
+          i: idx(mates[mq].row, mates[mq].col + mk),
+          min: -mr.left * step,
+          max: mr.right * step
+        });
       }
     }
 
@@ -5643,16 +5685,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     // e atterra nel primo buco libero che trova. Da ghiacciato no, e in
     // SCIVOLAMENTO nemmeno: li' scivola con i pezzi sopra.
     var isJolly = freeJolly(idx(bar.row, bar.col)) && S.mode !== 'slide';
-    var left = isJolly ? 0 : bar.col;
-    var right = isJolly ? COLS - bar.len : bar.col;
-    if (mates.length) {
-      var lim = slideFree(bar, mates);
-      left = Math.max(0, bar.col - lim.left);
-      right = Math.min(COLS - bar.len, bar.col + lim.right);
-    } else if (!isJolly) {
-      while (left > 0 && !S.cellColor[idx(bar.row, left - 1)]) left--;
-      while (right + bar.len < COLS && !S.cellColor[idx(bar.row, right + bar.len)]) right++;
-    }
+    var left = isJolly ? 0 : Math.max(0, bar.col - own.left);
+    var right = isJolly ? COLS - bar.len : Math.min(COLS - bar.len, bar.col + own.right);
 
     drag = {
       bar: bar,
@@ -6404,6 +6438,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       freeJolly: freeJolly,
       slideMates: slideMates,
       slideFree: slideFree,
+      slideLimits: slideLimits,
       setMode: function (m) { S.mode = MODES[m] ? m : 'classic'; S.time = MODES[S.mode].time; },
       audioState: function () { return AC ? AC.state : 'none'; },
       musicSet: musicSet,
