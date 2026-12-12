@@ -1409,10 +1409,25 @@
         deltas.push({ dx: to.x - from.x, dy: to.y - from.y });
       }
       void boardEl.offsetWidth;
+      // animazione dichiarativa (Web Animations): parte sempre, anche sui
+      // browser che a volte perdono le transizioni CSS impostate a mano
       var tr = 'transform ' + ms + 'ms ' + (ease || 'cubic-bezier(.45,0,.55,1)');
       for (var k = 0; k < nodes.length; k++) {
-        nodes[k].style.transition = tr;
-        nodes[k].style.transform = 'translate3d(' + deltas[k].dx + 'px,' + deltas[k].dy + 'px,0)';
+        var nk = nodes[k];
+        var shift = 'translate3d(' + deltas[k].dx + 'px,' + deltas[k].dy + 'px,0)';
+        var an = null;
+        if (nk.animate) {
+          try {
+            an = nk.animate(
+              [{ transform: 'translate3d(0,0,0)' }, { transform: shift }],
+              { duration: ms, easing: ease || 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }
+            );
+          } catch (e) { an = null; }
+        }
+        if (!an) {
+          nk.style.transition = tr;
+          nk.style.transform = shift;
+        }
       }
       setTimeout(function () {
         for (var j = 0; j < nodes.length; j++) {
@@ -2403,12 +2418,26 @@
     }
 
     // la pila sale con UNA sola trasformazione della griglia: fluida anche
-    // con ottanta blocchi a schermo
-    gridEl.style.transition = 'transform ' + T.rise + 'ms cubic-bezier(.4,.05,.3,1)';
-    void gridEl.offsetWidth;
-    gridEl.style.transform = 'translateY(' + (-stepY) + 'px)';
+    // con ottanta blocchi a schermo. Si usa una animazione dichiarativa
+    // (Web Animations) perche' parte sempre: la transizione CSS a mano su
+    // alcuni browser non viene applicata e la pila restava ferma.
+    var riseEase = 'cubic-bezier(.4,.05,.3,1)';
+    var riseAnim = null;
+    if (gridEl.animate) {
+      try {
+        riseAnim = gridEl.animate(
+          [{ transform: 'translateY(0px)' }, { transform: 'translateY(' + (-stepY) + 'px)' }],
+          { duration: T.rise, easing: riseEase, fill: 'forwards' }
+        );
+      } catch (e) { riseAnim = null; }
+    }
+    if (!riseAnim) {
+      gridEl.style.transition = 'transform ' + T.rise + 'ms ' + riseEase;
+      void gridEl.offsetWidth;
+      gridEl.style.transform = 'translateY(' + (-stepY) + 'px)';
+    }
     sfxRise();
-    await fly(enters, T.rise, 'cubic-bezier(.4,.05,.3,1)');
+    await fly(enters, T.rise, riseEase);
 
     // aggiorna lo stato: pila in alto + riga nuova in fondo, griglia a zero.
     // La consegna e' istantanea: la griglia era gia' salita di una riga, qui
@@ -2441,6 +2470,9 @@
           S.jolly[ci2] = part2.special === 'jolly' ? 1 : 0;
         }
       }
+      // l'animazione deve essere tolta prima di rimettere la griglia a zero,
+      // altrimenti con fill 'forwards' continuerebbe a tenere la pila in alto
+      if (riseAnim) { try { riseAnim.cancel(); } catch (e) {} }
       gridEl.style.transition = 'none';
       gridEl.style.transform = 'none';
       reindex();
@@ -3461,10 +3493,20 @@
     }
     followCells = [];
   }
+  // i blocchi che seguono si muovono a pixel, con la stessa morbidezza del
+  // pezzo in mano: niente scatti da una casella all'altra
   function shiftFollow(dx) {
     for (var i = 0; i < followCells.length; i++) {
       var el = cells[followCells[i]];
-      el.style.transition = 'none';
+      el.style.transition = 'transform 0.08s linear';
+      el.style.transform = dx ? 'translate3d(' + dx + 'px,0,0)' : '';
+    }
+  }
+  // a fine trascinamento il gruppo scatta nella casella come il pezzo scelto
+  function snapFollow(dx, ms) {
+    for (var i = 0; i < followCells.length; i++) {
+      var el = cells[followCells[i]];
+      el.style.transition = 'transform ' + ms + 'ms cubic-bezier(.2,.9,.3,1)';
       el.style.transform = dx ? 'translate3d(' + dx + 'px,0,0)' : '';
     }
   }
@@ -3596,7 +3638,7 @@
     var col = drag.baseCol + Math.round((x - drag.baseX) / drag.step);
     if (col < drag.left) col = drag.left;
     if (col > drag.right) col = drag.right;
-    if (followCells.length) shiftFollow((col - drag.baseCol) * drag.step);
+    if (followCells.length) shiftFollow(x - drag.baseX);
     if (col !== drag.target) {
       drag.target = col;
       paintDragMarks();
@@ -3645,6 +3687,7 @@
     var snapX = (target - drag.baseCol) * drag.step;
     el.style.transition = 'transform ' + T.slide + 'ms cubic-bezier(.2,.9,.3,1)';
     el.style.transform = 'translate3d(' + snapX + 'px,0,0)';
+    snapFollow(snapX, T.slide);
 
     window.removeEventListener('pointermove', onDragMove);
     window.removeEventListener('pointerup', onDragUp);
