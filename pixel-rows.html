@@ -1,4 +1,4 @@
-<!-- Pixel Rows 1.60 - versione HTML autonoma (CSS e JS dentro il file).
+<!-- Pixel Rows 1.61 - versione HTML autonoma (CSS e JS dentro il file).
      Stesso gioco dell'APK: apri questo file in Safari su iPhone/iPad
      oppure condividilo per mail/AirDrop. Nessuna connessione richiesta. -->
 <!DOCTYPE html>
@@ -7,7 +7,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#f7f3ea" />
-<meta name="app-version" content="1.60" />
+<meta name="app-version" content="1.61" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Pixel Rows</title>
@@ -1802,14 +1802,14 @@ body.targeting .cell {
   100% { filter: hue-rotate(360deg); }
 }
 
-/* blocco bussola: base blu scuro e tre frecce dorate (giu', destra e
-   sinistra). Segue le tracce dei blocchi, solo nel vuoto: non passa sopra
+/* blocco bussola: base blu scuro e quattro frecce dorate (su, giu', destra
+   e sinistra). Segue il percorso libero, solo nel vuoto: non passa sopra
    gli altri blocchi */
 .cell.roam .cb,
 .drag-piece .dp.roam {
   background-color: #27324a;
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11 10H7V7l-5 5 5 5v-3h4zM13 10h4V7l5 5-5 5v-3h-4zM10 13v4H7l5 5 5-5h-3v-4z' fill='%23ffd23f' stroke='%23161d2e' stroke-width='0.9' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l4 4h-2.2v3.6h-3.6V6H8zM12 22l-4-4h2.2v-3.6h3.6V18H16zM2 12l4-4v2.2h3.6v3.6H6V16zM22 12l-4 4v-2.2h-3.6v-3.6H18V8z' fill='%23ffd23f' stroke='%23161d2e' stroke-width='0.9' stroke-linejoin='round'/%3E%3C/svg%3E"),
     linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.28) 100%);
   background-repeat: no-repeat, no-repeat;
   background-position: center, center;
@@ -3794,31 +3794,59 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     return bar.col;
   }
 
-  // bussola: dove finisce se la lasci in (r,c): la cella deve essere libera,
-  // raggiungibile lungo la sua riga o in basso nella sua colonna (mai in
-  // diagonale, mai verso l'alto) e poi cade come tutti gli altri blocchi.
-  // null = la mossa non si fa
+  // bussola: esplora il vuoto dalla sua cella di partenza, una cella alla
+  // volta nelle quattro direzioni (su, giu', destra, sinistra). Restituisce
+  // per ogni cella libera raggiungibile la distanza e la cella precedente.
+  // La cella di partenza conta libera: il blocco si sposta e la lascia vuota.
+  function roamSearch(bar) {
+    var start = idx(bar.row, bar.col);
+    var dist = {};
+    var prev = {};
+    dist[start] = 0;
+    var queue = [start];
+    var dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    for (var head = 0; head < queue.length; head++) {
+      var cur = queue[head];
+      var cr = Math.floor(cur / COLS);
+      var cc = cur % COLS;
+      for (var d = 0; d < 4; d++) {
+        var nr = cr + dirs[d][0];
+        var nc = cc + dirs[d][1];
+        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+        var ni = idx(nr, nc);
+        if (dist[ni] !== undefined || S.cellColor[ni]) continue;
+        dist[ni] = dist[cur] + 1;
+        prev[ni] = cur;
+        queue.push(ni);
+      }
+    }
+    return { start: start, dist: dist, prev: prev };
+  }
+
+  // percorso libero dalla bussola alla cella scelta (elenco di indici, dalla
+  // prima mossa fino alla destinazione). null se un blocco lo impedisce.
+  function roamPath(search, goal) {
+    if (search.dist[goal] === undefined) return null;
+    if (goal === search.start) return [];
+    var path = [];
+    for (var p = goal; p !== search.start; p = search.prev[p]) path.push(p);
+    path.reverse();
+    return path;
+  }
+
+  // bussola: dove finisce se la lasci in (r,c). Ci arriva solo seguendo il
+  // percorso libero (quattro direzioni, mai sopra un blocco), poi cade come
+  // tutti gli altri blocchi. null = la mossa non si fa
   function roamDrop(bar, r, c) {
     if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return null;
     if (r === bar.row && c === bar.col) return null;
     if (S.cellColor[idx(r, c)]) return null;
-    // solo lungo le tracce dei blocchi
-    if (r !== bar.row && c !== bar.col) return null;
-    if (r < bar.row) return null;
-    if (r === bar.row) {
-      var dc = c > bar.col ? 1 : -1;
-      for (var cc = bar.col + dc; cc !== c; cc += dc) {
-        if (S.cellColor[idx(r, cc)]) return null;
-      }
-    } else {
-      for (var rp = bar.row + 1; rp <= r; rp++) {
-        if (S.cellColor[idx(rp, c)]) return null;
-      }
-    }
+    if (!roamPath(roamSearch(bar), idx(r, c))) return null;
+    var origin = idx(bar.row, bar.col);
     var rr = r;
     while (rr + 1 < ROWS) {
       var bi = idx(rr + 1, c);
-      if (S.cellColor[bi] && !(rr + 1 === bar.row && c === bar.col)) break;
+      if (bi !== origin && S.cellColor[bi]) break;
       rr++;
     }
     if (rr === bar.row && c === bar.col) return null;
@@ -4682,13 +4710,13 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       var b = S.bars[i];
       if (b.col > 0 && !S.cellColor[idx(b.row, b.col - 1)]) return true;
       if (b.col + b.len < COLS && !S.cellColor[idx(b.row, b.col + b.len)]) return true;
-      // la bussola segue le tracce: giu', a destra o a sinistra
+      // la bussola segue il percorso libero nelle quattro direzioni
       if (freeRoam(idx(b.row, b.col)) && b.len === 1) {
-        var rd = [[0, -1], [0, 1], [1, 0]];
-        for (var kd = 0; kd < rd.length; kd++) {
-          var nr = b.row + rd[kd][0], nc = b.col + rd[kd][1];
-          if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
-          if (!S.cellColor[idx(nr, nc)] && roamDrop(b, nr, nc)) return true;
+        var rsearch = roamSearch(b);
+        for (var rkey in rsearch.dist) {
+          var rci = Number(rkey);
+          if (rci === rsearch.start) continue;
+          if (roamDrop(b, Math.floor(rci / COLS), rci % COLS)) return true;
         }
       }
     }
@@ -4774,7 +4802,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
 
   async function commitMove(bar, targetCol, targetRow) {
     if (S.over) return false;
-    // BUSSOLA: segue le tracce dei blocchi (giu', destra o sinistra), solo
+    // BUSSOLA: segue il percorso libero nelle quattro direzioni, solo
     // attraverso il vuoto. Non passa sopra gli altri e, lasciata a mezz'aria,
     // cade come tutti i blocchi.
     if (freeRoam(idx(bar.row, bar.col)) && bar.len === 1) {
@@ -5894,9 +5922,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       target: bar.col,
       moved: false,
       marks: [],
-      // bussola: il dito sceglie una traccia (giu', destra o sinistra)
+      // bussola: il dito indica la cella da raggiungere lungo il percorso libero
       roam: isRoam,
-      roamAxis: '',
       land: null,
       landCell: null,
       markKey: ''
@@ -5905,15 +5932,19 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     window.addEventListener('pointermove', onDragMove, { passive: false });
     window.addEventListener('pointerup', onDragUp);
     window.addEventListener('pointercancel', onDragUp);
-    if (isRoam) drag.markKey = 'home';
-    else paintDragMarks();
+    if (isRoam) {
+      // la copia scivola di cella in cella lungo il percorso libero
+      el.style.transition = 'transform 70ms linear';
+      drag.markKey = 'home';
+    } else paintDragMarks();
   }
 
-  // trascinamento della bussola: segue le tracce dei blocchi, cioe' si muove
-  // solo lungo una fila (destra o sinistra) o lungo una colonna (in basso),
-  // mai in diagonale e mai verso l'alto. La copia scorre di cella in cella
-  // allineata alla griglia e si ferma al primo blocco che incontra, cosi' non
-  // passa mai sopra gli altri.
+  // trascinamento della bussola: segue il percorso libero. La copia scorre
+  // di cella in cella allineata alla griglia e va verso la cella indicata dal
+  // dito passando solo nel vuoto, nelle quattro direzioni (su, giu', destra,
+  // sinistra), anche girando intorno agli altri blocchi. Se la cella del dito
+  // e' occupata o non si raggiunge, si ferma sulla cella raggiungibile piu'
+  // vicina. Non passa mai sopra i blocchi.
   function roamDrag(dx, dy) {
     if (Math.abs(dx) > 6 || Math.abs(dy) > 6) drag.moved = true;
     var bar = drag.bar;
@@ -5921,52 +5952,44 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     var offY = 0;
     var land = null;
     var landCell = null;
-    // la traccia si sceglie all'inizio del trascinamento e resta la stessa
-    // fino al rilascio: la bussola non cambia direzione a meta' strada
-    var horiz;
-    if (drag.roamAxis) {
-      horiz = drag.roamAxis === 'h';
-    } else if (Math.abs(dx) <= 6 && Math.abs(dy) <= 6) {
-      horiz = true;
-    } else {
-      horiz = Math.abs(dx) >= Math.abs(dy);
-      drag.roamAxis = horiz ? 'h' : 'v';
-    }
-
-    if (horiz) {
-      // traccia orizzontale: a destra o a sinistra, fino al primo ostacolo
-      var want = Math.round(dx / drag.step);
-      var dir = want >= 0 ? 1 : -1;
-      var free = 0;
-      var cc = bar.col + dir;
-      while (cc >= 0 && cc < COLS && !S.cellColor[idx(bar.row, cc)]) {
-        free++;
-        cc += dir;
+    // cella della griglia sotto il dito, dentro i bordi
+    var tr = bar.row + Math.round(dy / drag.stepY);
+    var tc = bar.col + Math.round(dx / drag.step);
+    if (tr < 0) tr = 0; else if (tr >= ROWS) tr = ROWS - 1;
+    if (tc < 0) tc = 0; else if (tc >= COLS) tc = COLS - 1;
+    var goal = idx(tr, tc);
+    if (drag.moved && goal !== idx(bar.row, bar.col)) {
+      var search = roamSearch(bar);
+      // cella del dito non raggiungibile: cerca la cella libera raggiungibile
+      // piu' vicina (a parita' di distanza, la piu' vicina lungo il percorso)
+      if (search.dist[goal] === undefined) {
+        var best = -1;
+        var bestD = 1e9;
+        var bestS = 1e9;
+        for (var key in search.dist) {
+          var ci = Number(key);
+          if (ci === search.start) continue;
+          var cr = Math.floor(ci / COLS);
+          var cc = ci % COLS;
+          var md = Math.abs(cr - tr) + Math.abs(cc - tc);
+          if (md < bestD || (md === bestD && search.dist[ci] < bestS)) {
+            best = ci;
+            bestD = md;
+            bestS = search.dist[ci];
+          }
+        }
+        goal = best;
       }
-      if (want < 0) want = -Math.min(-want, free);
-      else want = Math.min(want, free);
-      offX = want * drag.step;
-      if (want) {
-        landCell = { row: bar.row, col: bar.col + want };
+      if (goal >= 0 && goal !== search.start) {
+        landCell = { row: Math.floor(goal / COLS), col: goal % COLS };
         land = roamDrop(bar, landCell.row, landCell.col);
-      }
-    } else if (dy > 0) {
-      // traccia verticale: solo in basso, fino al primo ostacolo
-      var wantR = Math.min(Math.round(dy / drag.stepY), ROWS - 1 - bar.row);
-      var freeR = 0;
-      var rr = bar.row + 1;
-      while (rr < ROWS && !S.cellColor[idx(rr, bar.col)]) {
-        freeR++;
-        rr++;
-      }
-      wantR = Math.min(wantR, freeR);
-      offY = wantR * drag.stepY;
-      if (wantR) {
-        landCell = { row: bar.row + wantR, col: bar.col };
-        land = roamDrop(bar, landCell.row, landCell.col);
+        if (!land) landCell = null;
       }
     }
-    // verso l'alto la bussola non sale: resta dov'era
+    if (landCell) {
+      offX = (landCell.col - bar.col) * drag.step;
+      offY = (landCell.row - bar.row) * drag.stepY;
+    }
 
     drag.el.style.transform = 'translate3d(' + offX + 'px,' + offY + 'px,0)';
     drag.land = land;
@@ -6055,8 +6078,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     var snapRow = bar.row;
     if (isRoam) {
       // la bussola va dove ha trovato posto, altrimenti torna dov'era.
-      // Alla mossa si consegna la cella della traccia (dove si e' fermata
-      // sotto il dito); la copia scatta fino a dove cade davvero.
+      // Alla mossa si consegna la cella scelta lungo il percorso libero; la
+      // copia scatta fino a dove cade davvero.
       if (drag.land && drag.landCell) {
         target = drag.landCell.col;
         landRow = drag.landCell.row;
@@ -6509,7 +6532,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       '<li>Il <b>LIVELLO</b> sale con il <b>punteggio</b> (prima soglia 1200, poi sempre pi\u00f9 in l\u00e0) e non si ferma: fino al <b>sesto livello</b> le righe arrivano pi\u00f9 strette e pi\u00f9 dure, oltre la difficolt\u00e0 resta ferma ma il livello continua a salire.</li>' +
       '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>, scelto tra quattro: <b>MARTELLO</b> (toglie un pezzo), <b>RAZZO</b> (toglie tutta la riga), <b>MANO</b> (sposta un blocco in un buco) e <b>PAUSA RIGHE</b> (tre turni senza salita).</li>' +
       '<li><b>BLOCCO JOLLY</b>: ogni tanto in una riga nuova arriva un blocco arcobaleno; si trascina <b>sopra gli altri</b> e riempie un buco qualsiasi della sua riga, in ogni modalit&agrave;. In <b>SCIVOLAMENTO</b> passa sopra e non trascina i pezzi appoggiati sopra di lui. Se per&ograve; &egrave; <b>ghiacciato</b> vale come gli altri blocchi: prima rompi il ghiaccio, poi torna a passare sopra.</li>' +
-      '<li><b>BLOCCO BUSSOLA</b>: l&rsquo;altra met&agrave; dei blocchi speciali &egrave; blu con <b>tre frecce dorate</b> (gi&ugrave;, destra e sinistra). <b>Segue le tracce dei blocchi</b>: si trascina <b>solo lungo la sua riga o in basso</b>, una direzione alla volta, mai in diagonale e mai verso l&rsquo;alto, e <b>solo attraverso il vuoto</b>: non passa sopra gli altri blocchi. Dove lo lasci resta solo se ha appoggio, altrimenti cade come tutti gli altri; se non pu&ograve; arrivare l&igrave; torna al suo posto. In <b>SCIVOLAMENTO</b> non trascina i pezzi sopra di lui. Da <b>ghiacciato</b> vale come un blocco normale.</li>' +
+      '<li><b>BLOCCO BUSSOLA</b>: l&rsquo;altra met&agrave; dei blocchi speciali &egrave; blu con <b>quattro frecce dorate</b> (su, gi&ugrave;, destra e sinistra). <b>Segue il percorso libero</b>: si trascina nelle <b>quattro direzioni</b>, <b>solo attraverso il vuoto</b>, e in una mossa pu&ograve; arrivare ovunque lungo un percorso libero, anche girando intorno agli altri blocchi. Non passa sopra gli altri blocchi. Dove lo lasci resta solo se ha appoggio, altrimenti cade come tutti gli altri; se non pu&ograve; arrivare l&igrave; torna al suo posto. In <b>SCIVOLAMENTO</b> non trascina i pezzi sopra di lui. Da <b>ghiacciato</b> vale come un blocco normale.</li>' +
       '<li><b>SCIVOLAMENTO</b> (la modalit&agrave; omonima): quando sposti un pezzo, i <b>pezzi interi appoggiati</b> sopra di lui si spostano con lui, a cascata, riga dopo riga. Ogni riga si ferma al primo ostacolo della sua riga: se un pezzo sopra pu&ograve; fare solo una casella, si ferma l&igrave; mentre il pezzo scelto continua.</li>' +
       '<li><b>SERIE E MEDAGLIE</b>: giocare ogni giorno fa crescere la serie e regala bonus; le medaglie restano per sempre, anche azzerando i record.</li>' +
       '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio; la <b>SFIDA DEL GIORNO</b> segue le regole di ATTACCO ma ha un tentativo al giorno. I record sono separati.</li>' +
