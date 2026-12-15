@@ -1787,6 +1787,36 @@ body.targeting .cell {
   100% { filter: hue-rotate(360deg); }
 }
 
+/* blocco bussola: base blu scuro e quattro frecce dorate. Si muove in ogni
+   direzione, ma solo nel vuoto: non passa sopra gli altri blocchi */
+.cell.roam .cb,
+.drag-piece .dp.roam {
+  background-color: #27324a;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11 9V5.4L8.4 8 6.3 5.9 12 0.2l5.7 5.7L15.6 8 13 5.4V9zM9 11H5.4L8 8.4 5.9 6.3 0.2 12l5.7 5.7L8 15.6 5.4 13H9zM11 15h2v3.6l2.6-2.6 2.1 2.1L12 23.8l-5.7-5.7 2.1-2.1L11 18.6zM15 11h3.6L16 8.4l2.1-2.1L23.8 12l-5.7 5.7L16 15.6 18.6 13H15z' fill='%23ffd23f' stroke='%23161d2e' stroke-width='0.9' stroke-linejoin='round'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.28) 100%);
+  background-repeat: no-repeat, no-repeat;
+  background-position: center, center;
+  background-size: 78% 78%, 100% 100%;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.35),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(12, 20, 38, 0.6),
+    0 0 7px rgba(255, 210, 63, 0.6);
+  animation: roamGlow 1.6s ease-in-out infinite;
+}
+
+@keyframes roamGlow {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.22); }
+}
+
+/* la copia in mano si spegne se li' non ci puo' arrivare */
+.drag-piece.bad .dp {
+  filter: grayscale(0.6) brightness(0.75);
+  opacity: 0.55;
+}
+
 .cell.hand-pick .cb {
   outline: 3px solid #2f93d8;
   outline-offset: -2px;

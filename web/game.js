@@ -96,11 +96,14 @@
   };
   var PW_KEYS = ['hammer', 'rocket', 'hand', 'hold'];
 
-  // blocco speciale che arriva dentro le righe nuove (uno ogni tanto):
-  // JOLLY = arcobaleno, si trascina attraverso gli altri blocchi e riempie
-  // un buco qualsiasi della sua riga
+  // blocchi speciali che arrivano dentro le righe nuove (uno ogni tanto,
+  // meta' e meta'):
+  // JOLLY = arcobaleno, si trascina sopra gli altri e riempie un buco
+  //         qualsiasi della sua riga;
+  // ROAM  = bussola, si sposta in ogni direzione ma solo attraverso il
+  //         vuoto: non passa sopra gli altri blocchi
   var SPECIAL_CHANCE = 0.26;
-  var SPECIAL_KINDS = ['jolly'];
+  var SPECIAL_KINDS = ['jolly', 'roam'];
 
   // PAUSA RIGHE: per quanti turni la pila non sale
   var HOLD_TURNS = 3;
@@ -358,7 +361,7 @@
     nextId: 0,
     hp: new Uint8Array(ROWS * COLS),     // 2 = blocco duro (due colpi), 1 = normale
     spark: new Uint8Array(ROWS * COLS),  // 1 = blocco scintilla (esplode)
-    jolly: new Uint8Array(ROWS * COLS),  // blocco arcobaleno: passa sopra gli altri
+    jolly: new Uint8Array(ROWS * COLS),  // 1 = arcobaleno (passa sopra), 2 = bussola (ogni direzione, solo nel vuoto)
     nextSpark: SPARK_EVERY,              // punteggio del prossimo blocco scintilla
     pendingSpark: 0,                     // scintille guadagnate, in attesa di entrare
     mode: 'classic',            // 'classic', 'attack', 'daily' o 'slide'
@@ -1126,9 +1129,10 @@
         // il ghiaccio spegne l'arcobaleno: finche' e' ghiacciato il jolly
         // vale come un blocco normale e non passa sopra gli altri
         c.classList.toggle('jolly', freeJolly(i));
+        c.classList.toggle('roam', freeRoam(i));
         c.style.setProperty('--c', COLORS[v - 1]);
       } else {
-        c.classList.remove('filled', 'hard', 'spark', 'jolly');
+        c.classList.remove('filled', 'hard', 'spark', 'jolly', 'roam');
       }
     }
     // dentro un pezzo i blocchi si toccano; tra pezzi diversi resta lo stacco
@@ -1705,6 +1709,22 @@
     return bar.col;
   }
 
+  // bussola: dove finisce se la lasci in (r,c): la cella deve essere libera e
+  // poi cade come tutti gli altri blocchi. null = la mossa non si fa
+  function roamDrop(bar, r, c) {
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return null;
+    if (r === bar.row && c === bar.col) return null;
+    if (S.cellColor[idx(r, c)]) return null;
+    var rr = r;
+    while (rr + 1 < ROWS) {
+      var bi = idx(rr + 1, c);
+      if (S.cellColor[bi] && !(rr + 1 === bar.row && c === bar.col)) break;
+      rr++;
+    }
+    if (rr === bar.row && c === bar.col) return null;
+    return { row: rr, col: c };
+  }
+
   function planPieceFall(grid, bar) {
     var d = fallDistance(grid, bar.row, bar.col, bar.len);
     if (!d) return [];
@@ -1984,6 +2004,17 @@
   // il ghiaccio (hp 2) lo riporta alle regole normali
   function freeJolly(i) {
     return S.jolly[i] === 1 && (S.hp[i] | 0) < 2;
+  }
+
+  // il blocco bussola si muove in ogni direzione, ma solo nel vuoto: da
+  // ghiacciato vale come un blocco normale
+  function freeRoam(i) {
+    return S.jolly[i] === 2 && (S.hp[i] | 0) < 2;
+  }
+
+  // codice salvato nella tavola per un tipo di blocco speciale
+  function specialCode(kind) {
+    return kind === 'jolly' ? 1 : kind === 'roam' ? 2 : 0;
   }
 
   function markSpecial(parts) {
@@ -2432,7 +2463,7 @@
         S.cellColor[ci] = p.color;
         S.hp[ci] = p.hard ? 2 : 1;
         S.cellId[ci] = pid;
-        S.jolly[ci] = p.special === 'jolly' ? 1 : 0;
+        S.jolly[ci] = specialCode(p.special);
         added.push(ci);
       }
     }
@@ -2525,7 +2556,7 @@
           S.cellColor[ci2] = part2.color;
           S.hp[ci2] = part2.hard ? 2 : 1;
           S.cellId[ci2] = pid2;
-          S.jolly[ci2] = part2.special === 'jolly' ? 1 : 0;
+          S.jolly[ci2] = specialCode(part2.special);
         }
       }
       // l'animazione deve essere tolta prima di rimettere la griglia a zero,
@@ -2551,6 +2582,17 @@
       var b = S.bars[i];
       if (b.col > 0 && !S.cellColor[idx(b.row, b.col - 1)]) return true;
       if (b.col + b.len < COLS && !S.cellColor[idx(b.row, b.col + b.len)]) return true;
+      // la bussola puo' muoversi anche in verticale o in diagonale
+      if (freeRoam(idx(b.row, b.col)) && b.len === 1) {
+        for (var dr = -1; dr <= 1; dr++) {
+          for (var dc = -1; dc <= 1; dc++) {
+            if (!dr && !dc) continue;
+            var nr = b.row + dr, nc = b.col + dc;
+            if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+            if (!S.cellColor[idx(nr, nc)] && roamDrop(b, nr, nc)) return true;
+          }
+        }
+      }
     }
     return false;
   }
@@ -2581,8 +2623,85 @@
     gameOver();
   }
 
-  async function commitMove(bar, targetCol) {
+  // dopo che il pezzo si e' spostato: gravita', righe chiuse, riga nuova, turno
+  async function finishMove(g) {
+    // 2) i pezzi rimasti sul vuoto cadono interi, anche a catena
+    if (planSettle().length) await sleep(T.land);
+    if (S.gen !== g) return false;
+    await settleAnimated();
+    if (S.gen !== g) return false;
+    await sleep(110);
+    if (S.gen !== g) return false;
+
+    // 3) righe chiuse dalla mossa
+    await resolveRows(0);
+    if (S.gen !== g) return false;
+    await sleep(80);
+    if (S.gen !== g) return false;
+
+    // 4) entra la riga nuova e spinge tutto in alto. Con PAUSA RIGHE attiva
+    //    la pila sta ferma; se la tavola era vuota: momento speciale e due righe
+    var emptyNow = boardEmpty();
+    if (emptyNow) perfectClear();
+    if (S.hold > 0) {
+      S.hold = Math.max(0, S.hold - 1);
+      renderHold();
+      showToast(S.hold ? 'PAUSA RIGHE: ' + S.hold + ' turni' : 'PAUSA RIGHE finita');
+    } else if (emptyNow) {
+      await addRisingRowAnimated();
+      await sleep(90);
+      if (!(await addRisingRowAnimated())) { S.busy = false; return true; }
+      showToast('TAVOLA PULITA! +2 righe');
+    } else if (!(await addRisingRowAnimated())) {
+      S.busy = false;
+      return true;
+    }
+
+    var res = await resolveRows(0);
+    if (S.gen !== g) return false;
+    if (!res.rows) {
+      S.combo = 0;
+      updateCombo();
+    }
+
+    paint();
+    checkDead();
+    S.busy = false;
+    S.turn++;
+    flushSpark();
+    saveGame();
+    ensurePlayable();
+    return true;
+  }
+
+  async function commitMove(bar, targetCol, targetRow) {
     if (S.over) return false;
+    // BUSSOLA: va in ogni direzione, ma solo attraverso il vuoto. Non passa
+    // sopra gli altri e, lasciata a mezz'aria, cade come tutti i blocchi.
+    if (freeRoam(idx(bar.row, bar.col)) && bar.len === 1) {
+      var land = roamDrop(bar, targetRow == null ? bar.row : targetRow, targetCol);
+      if (!land) { S.busy = false; clearFollow(); return false; }
+      S.busy = true;
+      var gR = S.gen;
+      instant(function () {
+        var from = idx(bar.row, bar.col);
+        var to = idx(land.row, land.col);
+        S.cellColor[to] = S.cellColor[from];
+        S.hp[to] = S.hp[from];
+        S.cellId[to] = S.cellId[from];
+        S.spark[to] = S.spark[from];
+        S.jolly[to] = S.jolly[from];
+        S.cellColor[from] = 0;
+        S.hp[from] = 0;
+        S.cellId[from] = 0;
+        S.spark[from] = 0;
+        S.jolly[from] = 0;
+        reindex();
+        paint();
+      });
+      sfxSlide();
+      return await finishMove(gR);
+    }
     // SCIVOLAMENTO: il pezzo trascina i pezzi interi che stanno sopra di lui.
     // Ogni riga e' indipendente: chi trova un ostacolo si ferma, il pezzo
     // scelto continua con lo spazio della sua riga.
@@ -2677,54 +2796,7 @@
       paint();
     });
     sfxSlide();
-
-    // 2) i pezzi rimasti sul vuoto cadono interi, anche a catena
-    if (planSettle().length) await sleep(T.land);
-    if (S.gen !== g) return false;
-    await settleAnimated();
-    if (S.gen !== g) return false;
-    await sleep(110);
-    if (S.gen !== g) return false;
-
-    // 3) righe chiuse dalla mossa
-    await resolveRows(0);
-    if (S.gen !== g) return false;
-    await sleep(80);
-    if (S.gen !== g) return false;
-
-    // 4) entra la riga nuova e spinge tutto in alto. Con PAUSA RIGHE attiva
-    //    la pila sta ferma; se la tavola era vuota: momento speciale e due righe
-    var emptyNow = boardEmpty();
-    if (emptyNow) perfectClear();
-    if (S.hold > 0) {
-      S.hold = Math.max(0, S.hold - 1);
-      renderHold();
-      showToast(S.hold ? 'PAUSA RIGHE: ' + S.hold + ' turni' : 'PAUSA RIGHE finita');
-    } else if (emptyNow) {
-      await addRisingRowAnimated();
-      await sleep(90);
-      if (!(await addRisingRowAnimated())) { S.busy = false; return true; }
-      showToast('TAVOLA PULITA! +2 righe');
-    } else if (!(await addRisingRowAnimated())) {
-      S.busy = false;
-      return true;
-    }
-
-    var res = await resolveRows(0);
-    if (S.gen !== g) return false;
-    if (!res.rows) {
-      S.combo = 0;
-      updateCombo();
-    }
-
-    paint();
-    checkDead();
-    S.busy = false;
-    S.turn++;
-    flushSpark();
-    saveGame();
-    ensurePlayable();
-    return true;
+    return await finishMove(g);
   }
 
   /* ---------------- bonus (martello e razzo) ---------------- */
@@ -3667,6 +3739,7 @@
       blk.style.setProperty('--c', COLORS[bar.color - 1]);
       if (S.spark[idx(bar.row, bar.col + k)]) blk.classList.add('spark');
       if (freeJolly(idx(bar.row, bar.col + k))) blk.classList.add('jolly');
+      if (freeRoam(idx(bar.row, bar.col + k))) blk.classList.add('roam');
       el.appendChild(blk);
     }
     el.style.left = base.left + 'px';
@@ -3679,9 +3752,10 @@
 
     // in SCIVOLAMENTO parte la catena dei pezzi appoggiati sopra: durante il
     // trascinamento si spostano dal vivo, ognuno fino al suo ostacolo.
-    // L'arcobaleno invece va da solo: passa sopra gli altri e va in un buco.
+    // Arcobaleno e bussola vanno da soli: non trascinano nessun pezzo.
     var isJolly = freeJolly(idx(bar.row, bar.col)) && bar.len === 1;
-    var chain = isJolly ? [] : slideRows(bar);
+    var isRoam = freeRoam(idx(bar.row, bar.col)) && bar.len === 1;
+    var chain = (isJolly || isRoam) ? [] : slideRows(bar);
     var own = rowRoom({ row: bar.row, bars: [bar] });
     followCells = [];
     followRows = [];
@@ -3699,37 +3773,137 @@
     // il JOLLY libero passa sopra gli altri blocchi in ogni modalita': arriva
     // ovunque nella riga e atterra nel primo buco libero che trova. Da
     // ghiacciato no: vale come un blocco normale.
-    var left = isJolly ? 0 : Math.max(0, bar.col - own.left);
-    var right = isJolly ? COLS - bar.len : Math.min(COLS - bar.len, bar.col + own.right);
+    var wide = isJolly || isRoam;
+    var left = wide ? 0 : Math.max(0, bar.col - own.left);
+    var right = wide ? COLS - bar.len : Math.min(COLS - bar.len, bar.col + own.right);
+    var g0 = cells[0].getBoundingClientRect();
+    // il passo in verticale puo' differire di poco da quello in orizzontale
+    var stepY = ROWS > 1 ? (cells[idx(1, 0)].getBoundingClientRect().top - g0.top) : step;
 
     drag = {
       bar: bar,
       el: el,
       startX: e.clientX,
+      startY: e.clientY,
       baseX: base.left,
+      baseY: base.top - 4,
       baseCol: bar.col,
       left: left,
       right: right,
       step: step,
+      stepY: stepY,
       target: bar.col,
       moved: false,
-      marks: []
+      marks: [],
+      // bussola: il dito la porta in ogni direzione dentro la tavola
+      roam: isRoam,
+      land: null,
+      markKey: '',
+      curX: base.left,
+      curY: base.top - 4,
+      bx: g0.left,
+      by: g0.top,
+      bw: COLS * step - GAP,
+      bh: ROWS * stepY - GAP,
+      cs: cs
     };
 
     window.addEventListener('pointermove', onDragMove, { passive: false });
     window.addEventListener('pointerup', onDragUp);
     window.addEventListener('pointercancel', onDragUp);
-    paintDragMarks();
+    if (isRoam) drag.markKey = 'home';
+    else paintDragMarks();
+  }
+
+  // vero se la copia della bussola in (x,y) tocca un blocco diverso da
+  // quello di partenza
+  function roamHit(bar, x, y) {
+    var eps = 0.75;
+    var l = x + eps;
+    var t = y + 4 + eps;
+    var r = x + drag.cs - eps;
+    var b = y + 4 + drag.cs - eps;
+    var c0 = Math.max(0, Math.floor((l - drag.bx) / drag.step));
+    var c1 = Math.min(COLS - 1, Math.floor((r - drag.bx) / drag.step));
+    var r0 = Math.max(0, Math.floor((t - drag.by) / drag.stepY));
+    var r1 = Math.min(ROWS - 1, Math.floor((b - drag.by) / drag.stepY));
+    for (var rr = r0; rr <= r1; rr++) {
+      for (var cc = c0; cc <= c1; cc++) {
+        var ci = idx(rr, cc);
+        if (!S.cellColor[ci]) continue;
+        if (rr === bar.row && cc === bar.col) continue;
+        var cl = drag.bx + cc * drag.step;
+        var ct = drag.by + rr * drag.stepY;
+        if (l < cl + drag.cs && r > cl && t < ct + drag.cs && b > ct) return true;
+      }
+    }
+    return false;
+  }
+
+  // trascinamento della bussola: la copia segue il dito in ogni direzione ma
+  // si ferma al primo blocco che incontra, cosi' non passa mai sopra gli
+  // altri. Se il punto d'arrivo non va bene la copia si scurisce e al
+  // rilascio torna al suo posto.
+  function roamDrag(dx, dy) {
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) drag.moved = true;
+    var wantX = drag.baseX + dx;
+    var wantY = drag.baseY + dy;
+    var maxX = drag.bx + drag.bw - drag.cs;
+    var maxY = drag.by + drag.bh - drag.cs;
+    if (wantX < drag.bx) wantX = drag.bx;
+    if (wantX > maxX) wantX = maxX;
+    if (wantY < drag.by) wantY = drag.by;
+    if (wantY > maxY) wantY = maxY;
+
+    var ox = drag.curX;
+    var oy = drag.curY;
+    var ddx = wantX - ox;
+    var ddy = wantY - oy;
+    var dist = Math.sqrt(ddx * ddx + ddy * ddy);
+    var nMoves = Math.ceil(dist / (drag.step / 8));
+    for (var s = 1; s <= nMoves; s++) {
+      var nx = ox + (ddx * s) / nMoves;
+      var ny = oy + (ddy * s) / nMoves;
+      if (roamHit(drag.bar, nx, ny)) break;
+      drag.curX = nx;
+      drag.curY = ny;
+    }
+    drag.el.style.transform = 'translate3d(' + (drag.curX - drag.baseX) + 'px,' + (drag.curY - drag.baseY) + 'px,0)';
+
+    var col = drag.baseCol + Math.round((drag.curX - drag.baseX) / drag.step);
+    var row = drag.bar.row + Math.round((drag.curY - drag.baseY) / drag.stepY);
+    if (col < 0) col = 0;
+    if (col > COLS - 1) col = COLS - 1;
+    if (row < 0) row = 0;
+    if (row > ROWS - 1) row = ROWS - 1;
+
+    var home = row === drag.bar.row && col === drag.baseCol;
+    var land = home ? null : roamDrop(drag.bar, row, col);
+    drag.land = land;
+    drag.el.classList.toggle('bad', !home && !land);
+    var key = land ? land.row + ':' + land.col : home ? 'home' : 'bad';
+    if (key !== drag.markKey) {
+      drag.markKey = key;
+      clearDragMarks();
+      if (land) {
+        var mi = idx(land.row, land.col);
+        cells[mi].classList.add('target-hint');
+        drag.marks.push(mi);
+      }
+    }
   }
 
   function onDragMove(e) {
     if (!drag) return;
     if (e.cancelable) e.preventDefault();
-    if (Math.abs(e.clientX - drag.startX) > 6) drag.moved = true;
+    var dx = e.clientX - drag.startX;
+    var dy = e.clientY - drag.startY;
+    if (drag.roam) { roamDrag(dx, dy); return; }
+    if (Math.abs(dx) > 6) drag.moved = true;
 
     var minX = drag.baseX + (drag.left - drag.baseCol) * drag.step;
     var maxX = drag.baseX + (drag.right - drag.baseCol) * drag.step;
-    var x = drag.baseX + (e.clientX - drag.startX);
+    var x = drag.baseX + dx;
     if (x < minX) x = minX;
     if (x > maxX) x = maxX;
 
@@ -3784,11 +3958,21 @@
 
     // il pezzo resta sollevato (invisibile nella riga) durante lo scatto:
     // quello che si muove e' solo la copia sotto la mano
-    // l'arcobaleno lasciato su un blocco va nel buco libero piu' vicino
-    if (freeJolly(idx(bar.row, bar.col)) && bar.len === 1) target = jollyLand(bar, target);
+    var isRoam = drag.roam;
+    var landRow = bar.row;
+    if (isRoam) {
+      // la bussola va dove ha trovato posto, altrimenti torna dov'era
+      if (drag.land) { target = drag.land.col; landRow = drag.land.row; }
+      else target = bar.col;
+      el.classList.remove('bad');
+    } else if (freeJolly(idx(bar.row, bar.col)) && bar.len === 1) {
+      // l'arcobaleno lasciato su un blocco va nel buco libero piu' vicino
+      target = jollyLand(bar, target);
+    }
     var snapX = (target - drag.baseCol) * drag.step;
+    var snapY = isRoam ? (landRow - bar.row) * drag.stepY : 0;
     el.style.transition = 'transform ' + T.slide + 'ms cubic-bezier(.2,.9,.3,1)';
-    el.style.transform = 'translate3d(' + snapX + 'px,0,0)';
+    el.style.transform = 'translate3d(' + snapX + 'px,' + snapY + 'px,0)';
     snapFollow(snapX, T.slide, drag.step);
 
     window.removeEventListener('pointermove', onDragMove);
@@ -3807,7 +3991,7 @@
         }
         if (el.parentNode) el.parentNode.removeChild(el);
       });
-      commitMove(bar, target);
+      commitMove(bar, target, landRow);
     }, T.slide + 30);
   }
 
@@ -4223,6 +4407,7 @@
       '<li>Il <b>LIVELLO</b> sale con il <b>punteggio</b> (prima soglia 1200, poi sempre pi\u00f9 in l\u00e0) e non si ferma: fino al <b>sesto livello</b> le righe arrivano pi\u00f9 strette e pi\u00f9 dure, oltre la difficolt\u00e0 resta ferma ma il livello continua a salire.</li>' +
       '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>, scelto tra quattro: <b>MARTELLO</b> (toglie un pezzo), <b>RAZZO</b> (toglie tutta la riga), <b>MANO</b> (sposta un blocco in un buco) e <b>PAUSA RIGHE</b> (tre turni senza salita).</li>' +
       '<li><b>BLOCCO JOLLY</b>: ogni tanto in una riga nuova arriva un blocco arcobaleno; si trascina <b>sopra gli altri</b> e riempie un buco qualsiasi della sua riga, in ogni modalit&agrave;. In <b>SCIVOLAMENTO</b> passa sopra e non trascina i pezzi appoggiati sopra di lui. Se per&ograve; &egrave; <b>ghiacciato</b> vale come gli altri blocchi: prima rompi il ghiaccio, poi torna a passare sopra.</li>' +
+      '<li><b>BLOCCO BUSSOLA</b>: l&rsquo;altra met&agrave; dei blocchi speciali &egrave; blu con <b>quattro frecce dorate</b>. Si trascina <b>in ogni direzione</b>, anche in diagonale e verso l&rsquo;alto, ma <b>solo attraverso il vuoto</b>: non passa sopra gli altri blocchi. Dove lo lasci resta solo se ha appoggio, altrimenti cade come tutti gli altri; se non pu&ograve; arrivare l&igrave; torna al suo posto. In <b>SCIVOLAMENTO</b> non trascina i pezzi sopra di lui. Da <b>ghiacciato</b> vale come un blocco normale.</li>' +
       '<li><b>SCIVOLAMENTO</b> (la modalit&agrave; omonima): quando sposti un pezzo, i <b>pezzi interi appoggiati</b> sopra di lui si spostano con lui, a cascata, riga dopo riga. Ogni riga si ferma al primo ostacolo della sua riga: se un pezzo sopra pu&ograve; fare solo una casella, si ferma l&igrave; mentre il pezzo scelto continua.</li>' +
       '<li><b>SERIE E MEDAGLIE</b>: giocare ogni giorno fa crescere la serie e regala bonus; le medaglie restano per sempre, anche azzerando i record.</li>' +
       '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio; la <b>SFIDA DEL GIORNO</b> segue le regole di ATTACCO ma ha un tentativo al giorno. I record sono separati.</li>' +
@@ -4452,6 +4637,8 @@
       perfectClear: perfectClear,
       markSpecial: markSpecial,
       freeJolly: freeJolly,
+      freeRoam: freeRoam,
+      roamDrop: roamDrop,
       slideMates: slideMates,
       slideFree: slideFree,
       slideRows: slideRows,
