@@ -3841,13 +3841,12 @@
       target: bar.col,
       moved: false,
       marks: [],
-      // bussola: la copia cammina di cella in cella lungo il percorso libero
+      // bussola: la copia segue il dito di cella in cella, solo nel vuoto
       roam: isRoam,
       land: null,
       landCell: null,
-      roamGoal: -1,
-      roamShown: idx(bar.row, bar.col),
-      roamTimer: 0,
+      roamCell: idx(bar.row, bar.col),
+      roamFinger: idx(bar.row, bar.col),
       markKey: ''
     };
 
@@ -3860,13 +3859,14 @@
     } else paintDragMarks();
   }
 
-  // trascinamento della bussola: segue il percorso libero. La copia cammina
-  // di cella in cella nel vuoto, nelle quattro direzioni (su, giu', destra,
-  // sinistra), anche girando intorno agli altri blocchi, e va verso la cella
-  // indicata dal dito. Se li' sotto c'e' posto scende subito nel vuoto fino
-  // all'appoggio: quello che vedi e' dove finira'. Se invece ricadrebbe al suo
-  // posto (nessun appoggio sotto) la copia si spegne e la mossa non vale.
-  // Non passa mai sopra i blocchi.
+  // trascinamento della bussola: la copia segue il dito di cella in cella,
+  // nelle quattro direzioni (su, giu', destra, sinistra), solo attraverso il
+  // vuoto. Non salta mai a una casella lontana: per girare intorno a un
+  // blocco il dito deve fare tutto il percorso. Se il dito passa sopra un
+  // blocco la copia resta sull'ultima casella libera. Mentre e' in mano non
+  // scivola: resta dove la porta il dito. La casella accesa segna dove
+  // atterra; se li' sotto non c'e' appoggio la bussola ricadrebbe al suo
+  // posto, la copia si spegne e la mossa non vale.
   var ROAM_STEP_MS = 55;
 
   function hintText(msg) {
@@ -3883,102 +3883,51 @@
       ((r - drag.bar.row) * drag.stepY) + 'px,0)';
   }
 
-  // prima cella del percorso libero da "from" a "to" (BFS sul vuoto; la cella
-  // di partenza della bussola conta libera perche' il blocco l'ha lasciata)
-  function roamNextStep(from, to, start) {
-    if (from === to) return to;
-    var prev = {};
-    prev[from] = -1;
-    var queue = [from];
-    var dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-    var hit = false;
-    for (var head = 0; head < queue.length && !hit; head++) {
-      var cur = queue[head];
-      var cr = Math.floor(cur / COLS), cc = cur % COLS;
-      for (var d = 0; d < 4; d++) {
-        var nr = cr + dirs[d][0], nc = cc + dirs[d][1];
-        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
-        var ni = idx(nr, nc);
-        if (prev[ni] !== undefined) continue;
-        if (S.cellColor[ni] && ni !== to && ni !== start) continue;
-        prev[ni] = cur;
-        if (ni === to) { hit = true; break; }
-        queue.push(ni);
-      }
+  // la copia segue il dito, una cella alla volta, lungo il tratto percorso
+  // dal dito: va solo su una casella vicina libera (la cella di partenza
+  // conta libera, perche' il blocco l'ha lasciata). Se il tratto del dito
+  // non tocca la copia, la copia non si muove.
+  function roamFollow(tr, tc) {
+    var bar = drag.bar;
+    var start = idx(bar.row, bar.col);
+    var fr = Math.floor(drag.roamFinger / COLS);
+    var fc = drag.roamFinger % COLS;
+    var moved = false;
+    while (fr !== tr || fc !== tc) {
+      // un passo verso la casella del dito: prima la direzione piu' lunga
+      if (Math.abs(tr - fr) >= Math.abs(tc - fc) && tr !== fr) fr += tr > fr ? 1 : -1;
+      else fc += tc > fc ? 1 : -1;
+      var p = idx(fr, fc);
+      var cur = drag.roamCell;
+      var d = Math.abs(Math.floor(cur / COLS) - fr) + Math.abs(cur % COLS - fc);
+      if (d !== 1) continue;
+      if (S.cellColor[p] && p !== start) continue;
+      drag.roamCell = p;
+      moved = true;
     }
-    if (prev[to] === undefined) return from;
-    var step = to;
-    while (prev[step] !== from) step = prev[step];
-    return step;
+    drag.roamFinger = idx(tr, tc);
+    if (moved) {
+      roamPlace(drag.roamCell);
+      roamCheck();
+    }
   }
 
-  // un passo della copia verso la cella da mostrare: la cella scelta dal dito
-  // oppure, se li' c'e' appoggio, la casella piu' in basso dove atterra
-  function roamTick() {
-    if (drag) drag.roamTimer = 0;
+  // controlla dove finirebbe la bussola dalla casella in cui sta la copia:
+  // accende la casella d'arrivo, spegne la copia se li' ricadrebbe al suo
+  // posto e mostra l'avviso
+  function roamCheck() {
     if (!drag || !drag.roam) return;
     var bar = drag.bar;
     var start = idx(bar.row, bar.col);
-    var goal = drag.roamGoal;
-    var land = drag.land;
-    var dest = land ? idx(land.row, land.col) : (goal >= 0 ? goal : start);
-    var shown = drag.roamShown;
-    drag.el.classList.toggle('bad', goal >= 0 && !land && shown === goal);
-    if (shown === dest) return;
-    var next = roamNextStep(shown, dest, start);
-    if (next === shown) return;
-    drag.roamShown = next;
-    roamPlace(next);
-    drag.el.classList.toggle('bad', goal >= 0 && !land && next === goal);
-    drag.roamTimer = setTimeout(roamTick, ROAM_STEP_MS);
-  }
-
-  function roamDrag(dx, dy) {
-    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) drag.moved = true;
-    var bar = drag.bar;
-    var start = idx(bar.row, bar.col);
-    var goal = -1;
+    var cell = drag.roamCell;
     var land = null;
-    // cella della griglia sotto il dito, dentro i bordi
-    var tr = bar.row + Math.round(dy / drag.stepY);
-    var tc = bar.col + Math.round(dx / drag.step);
-    if (tr < 0) tr = 0; else if (tr >= ROWS) tr = ROWS - 1;
-    if (tc < 0) tc = 0; else if (tc >= COLS) tc = COLS - 1;
-    if (drag.moved && idx(tr, tc) !== start) {
-      goal = idx(tr, tc);
-      var search = roamSearch(bar);
-      // cella del dito non raggiungibile: si ferma sulla cella libera
-      // raggiungibile piu' vicina (a parita' di distanza, la piu' vicina
-      // lungo il percorso)
-      if (search.dist[goal] === undefined) {
-        var best = -1;
-        var bestD = 1e9;
-        var bestS = 1e9;
-        for (var key in search.dist) {
-          var ci = Number(key);
-          if (ci === search.start) continue;
-          var cr = Math.floor(ci / COLS);
-          var cc = ci % COLS;
-          var md = Math.abs(cr - tr) + Math.abs(cc - tc);
-          if (md < bestD || (md === bestD && search.dist[ci] < bestS)) {
-            best = ci;
-            bestD = md;
-            bestS = search.dist[ci];
-          }
-        }
-        goal = best;
-      }
-      if (goal >= 0) land = roamDrop(bar, Math.floor(goal / COLS), goal % COLS);
-    }
-
-    drag.roamGoal = goal;
+    if (cell !== start) land = roamDrop(bar, Math.floor(cell / COLS), cell % COLS);
     drag.land = land;
-    drag.landCell = goal >= 0 ? { row: Math.floor(goal / COLS), col: goal % COLS } : null;
-
-    // segno della destinazione vera (dove atterra) e avviso se li' non puo'
-    // restare: senza appoggio la bussola ricadrebbe al suo posto
-    var bad = goal >= 0 && !land;
-    var key = land ? land.row + ':' + land.col : (bad ? 'no:' + goal : 'home');
+    drag.landCell = cell !== start
+      ? { row: Math.floor(cell / COLS), col: cell % COLS }
+      : null;
+    var bad = cell !== start && !land;
+    var key = land ? land.row + ':' + land.col : (bad ? 'no:' + cell : 'home');
     if (key !== drag.markKey) {
       drag.markKey = key;
       clearDragMarks();
@@ -3988,10 +3937,20 @@
         drag.marks.push(mi);
       }
     }
-    if (!bad) drag.el.classList.remove('bad');
-    else if (drag.roamShown === goal) drag.el.classList.add('bad');
+    drag.el.classList.toggle('bad', bad);
     hintText(bad ? 'Bussola: qui non ha appoggio, ricadrebbe al suo posto' : null);
-    if (!drag.roamTimer) roamTick();
+  }
+
+  function roamDrag(dx, dy) {
+    if (Math.abs(dx) > 6 || Math.abs(dy) > 6) drag.moved = true;
+    if (!drag.moved) return;
+    var bar = drag.bar;
+    // cella della griglia sotto il dito, dentro i bordi
+    var tr = bar.row + Math.round(dy / drag.stepY);
+    var tc = bar.col + Math.round(dx / drag.step);
+    if (tr < 0) tr = 0; else if (tr >= ROWS) tr = ROWS - 1;
+    if (tc < 0) tc = 0; else if (tc >= COLS) tc = COLS - 1;
+    if (idx(tr, tc) !== drag.roamFinger) roamFollow(tr, tc);
   }
 
   function onDragMove(e) {
@@ -4021,7 +3980,6 @@
   }
 
   function finishDragVisual() {
-    if (drag && drag.roamTimer) { clearTimeout(drag.roamTimer); drag.roamTimer = 0; }
     if (drag && drag.roam) hintText(null);
     if (drag && drag.el && drag.el.parentNode) drag.el.parentNode.removeChild(drag.el);
     for (var i = 0; i < cells.length; i++) cells[i].classList.remove('lifted');
@@ -4042,11 +4000,8 @@
 
     clearDragMarks();
 
-    // bussola: ferma il cammino della copia e rimette il testo di prima
-    if (drag.roam) {
-      if (drag.roamTimer) { clearTimeout(drag.roamTimer); drag.roamTimer = 0; }
-      hintText(null);
-    }
+    // bussola: rimette il testo di prima
+    if (drag.roam) hintText(null);
 
     // tocco secco su un blocco scintilla: nessuna mossa, nessun turno, solo
     // il contatore per il doppio tocco. Cosi' la tavola resta subito pronta
@@ -4072,9 +4027,8 @@
     var snapCol = target;
     var snapRow = bar.row;
     if (isRoam) {
-      // la bussola va dove ha trovato posto (cella scelta lungo il percorso
-      // libero, poi giu' nel vuoto fino all'appoggio), altrimenti torna
-      // dov'era.
+      // la bussola va dove ha trovato posto (cella raggiunta dal dito, poi
+      // giu' nel vuoto fino all'appoggio), altrimenti torna dov'era.
       if (drag.land && drag.landCell) {
         target = drag.land.col;
         landRow = drag.land.row;
@@ -4520,7 +4474,7 @@
       '<li>Il <b>LIVELLO</b> sale con il <b>punteggio</b> (prima soglia 1200, poi sempre pi\u00f9 in l\u00e0) e non si ferma: fino al <b>sesto livello</b> le righe arrivano pi\u00f9 strette e pi\u00f9 dure, oltre la difficolt\u00e0 resta ferma ma il livello continua a salire.</li>' +
       '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>, scelto tra quattro: <b>MARTELLO</b> (toglie un pezzo), <b>RAZZO</b> (toglie tutta la riga), <b>MANO</b> (sposta un blocco in un buco) e <b>PAUSA RIGHE</b> (tre turni senza salita).</li>' +
       '<li><b>BLOCCO JOLLY</b>: ogni tanto in una riga nuova arriva un blocco arcobaleno; si trascina <b>sopra gli altri</b> e riempie un buco qualsiasi della sua riga, in ogni modalit&agrave;. In <b>SCIVOLAMENTO</b> passa sopra e non trascina i pezzi appoggiati sopra di lui. Se per&ograve; &egrave; <b>ghiacciato</b> vale come gli altri blocchi: prima rompi il ghiaccio, poi torna a passare sopra.</li>' +
-      '<li><b>BLOCCO BUSSOLA</b>: l&rsquo;altra met&agrave; dei blocchi speciali &egrave; blu con <b>quattro frecce dorate</b> (su, gi&ugrave;, destra e sinistra). <b>Segue il percorso libero</b>: si trascina nelle <b>quattro direzioni</b>, <b>solo attraverso il vuoto</b>, e in una mossa pu&ograve; arrivare ovunque lungo un percorso libero, anche girando intorno agli altri blocchi. Non passa sopra gli altri blocchi. Dove lo lasci poi <b>cade nel vuoto</b> come gli altri blocchi, fino al primo appoggio: non resta mai sospeso. Per questo non pu&ograve; fermarsi dove sotto non c&rsquo;&egrave; appoggio, se ricadrebbe al suo posto: la copia si spegne e la mossa non vale. In <b>SCIVOLAMENTO</b> non trascina i pezzi sopra di lui. Da <b>ghiacciato</b> vale come un blocco normale.</li>' +
+      '<li><b>BLOCCO BUSSOLA</b>: l&rsquo;altra met&agrave; dei blocchi speciali &egrave; blu con <b>quattro frecce dorate</b> (su, gi&ugrave;, destra e sinistra). <b>Segue il dito</b>: la copia si trascina nelle <b>quattro direzioni</b>, <b>solo attraverso il vuoto</b>, e si sposta <b>una casella alla volta</b> dietro al dito, restando sospesa in mano. Non salta mai a una casella lontana e non passa sopra gli altri blocchi: per girare intorno a un blocco il dito deve fare tutto il percorso. Dove la lasci poi <b>cade nel vuoto</b> come gli altri blocchi, fino al primo appoggio (la casella accesa segna dove finir&agrave;): non resta mai sospesa. Per questo non pu&ograve; fermarsi dove sotto non c&rsquo;&egrave; appoggio, se ricadrebbe al suo posto: la copia si spegne e la mossa non vale. In <b>SCIVOLAMENTO</b> non trascina i pezzi sopra di lui. Da <b>ghiacciato</b> vale come un blocco normale.</li>' +
       '<li><b>SCIVOLAMENTO</b> (la modalit&agrave; omonima): quando sposti un pezzo, i <b>pezzi interi appoggiati</b> sopra di lui si spostano con lui, a cascata, riga dopo riga. Ogni riga si ferma al primo ostacolo della sua riga: se un pezzo sopra pu&ograve; fare solo una casella, si ferma l&igrave; mentre il pezzo scelto continua.</li>' +
       '<li><b>SERIE E MEDAGLIE</b>: giocare ogni giorno fa crescere la serie e regala bonus; le medaglie restano per sempre, anche azzerando i record.</li>' +
       '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio; la <b>SFIDA DEL GIORNO</b> segue le regole di ATTACCO ma ha un tentativo al giorno. I record sono separati.</li>' +
