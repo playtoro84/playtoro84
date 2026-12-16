@@ -1,4 +1,4 @@
-<!-- Pixel Rows 1.62 - versione HTML autonoma (CSS e JS dentro il file).
+<!-- Pixel Rows 1.63 - versione HTML autonoma (CSS e JS dentro il file).
      Stesso gioco dell'APK: apri questo file in Safari su iPhone/iPad
      oppure condividilo per mail/AirDrop. Nessuna connessione richiesta. -->
 <!DOCTYPE html>
@@ -7,7 +7,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#f7f3ea" />
-<meta name="app-version" content="1.62" />
+<meta name="app-version" content="1.63" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Pixel Rows</title>
@@ -2185,7 +2185,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   // meta' e meta'):
   // JOLLY = arcobaleno, si trascina sopra gli altri e riempie un buco
   //         qualsiasi della sua riga;
-  // ROAM  = bussola, segue le tracce dei blocchi (giu', destra o sinistra)
+  // ROAM  = bussola, quattro direzioni solo nel vuoto, poi cade come gli altri
   //         ma solo attraverso il vuoto: non passa sopra gli altri blocchi
   var SPECIAL_CHANCE = 0.26;
   var SPECIAL_KINDS = ['jolly', 'roam'];
@@ -2446,7 +2446,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     nextId: 0,
     hp: new Uint8Array(ROWS * COLS),     // 2 = blocco duro (due colpi), 1 = normale
     spark: new Uint8Array(ROWS * COLS),  // 1 = blocco scintilla (esplode)
-    jolly: new Uint8Array(ROWS * COLS),  // 1 = arcobaleno (passa sopra), 2 = bussola (4 direzioni, solo nel vuoto, non cade)
+    jolly: new Uint8Array(ROWS * COLS),  // 1 = arcobaleno (passa sopra), 2 = bussola (4 direzioni, solo nel vuoto)
     nextSpark: SPARK_EVERY,              // punteggio del prossimo blocco scintilla
     pendingSpark: 0,                     // scintille guadagnate, in attesa di entrare
     mode: 'classic',            // 'classic', 'attack', 'daily' o 'slide'
@@ -3835,13 +3835,22 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   }
 
   // bussola: dove finisce se la lasci in (r,c). Ci arriva solo seguendo il
-  // percorso libero (quattro direzioni, mai sopra un blocco) e resta li',
-  // anche se sotto ha il vuoto: la bussola non cade. null = mossa non valida
+  // percorso libero (quattro direzioni, mai sopra un blocco), poi cade come
+  // gli altri blocchi: scende nel vuoto sotto di lei fino al primo appoggio.
+  // La cella di partenza conta vuota, perche' il blocco l'ha lasciata.
+  // null = mossa non valida o che riporterebbe la bussola dov'era
   function roamDrop(bar, r, c) {
     if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return null;
     if (r === bar.row && c === bar.col) return null;
     if (S.cellColor[idx(r, c)]) return null;
     if (!roamPath(roamSearch(bar), idx(r, c))) return null;
+    var start = idx(bar.row, bar.col);
+    while (r + 1 < ROWS) {
+      var below = idx(r + 1, c);
+      if (S.cellColor[below] && below !== start) break;
+      r++;
+    }
+    if (r === bar.row && c === bar.col) return null;
     return { row: r, col: c };
   }
 
@@ -3872,8 +3881,6 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     var moves = [];
     for (var i = 0; i < bars.length; i++) {
       var bar = bars[i];
-      // la bussola libera resta dove l'hai lasciata: non cade nel vuoto
-      if (bar.len === 1 && freeRoam(idx(bar.row, bar.col))) continue;
       var d = fallDistance(grid, bar.row, bar.col, bar.len);
       if (!d) continue;
       for (var k = 0; k < bar.len; k++) {
@@ -4129,7 +4136,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   }
 
   // il blocco bussola segue il percorso libero in quattro direzioni, solo nel
-  // vuoto, e resta dove lo lasci (non cade); da ghiacciato vale come un
+  // vuoto, poi cade come gli altri blocchi; da ghiacciato vale come un
   // blocco normale
   function freeRoam(i) {
     return S.jolly[i] === 2 && (S.hp[i] | 0) < 2;
@@ -4798,8 +4805,8 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
   async function commitMove(bar, targetCol, targetRow) {
     if (S.over) return false;
     // BUSSOLA: segue il percorso libero nelle quattro direzioni, solo
-    // attraverso il vuoto. Non passa sopra gli altri e resta nella casella
-    // scelta, anche a mezz'aria: non cade.
+    // attraverso il vuoto. Non passa sopra gli altri blocchi; arrivata alla
+    // cella scelta cade nel vuoto sotto di lei, come ogni altro blocco.
     if (freeRoam(idx(bar.row, bar.col)) && bar.len === 1) {
       var land = roamDrop(bar, targetRow == null ? bar.row : targetRow, targetCol);
       if (!land) { S.busy = false; clearFollow(); return false; }
@@ -6072,12 +6079,12 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
     var snapCol = target;
     var snapRow = bar.row;
     if (isRoam) {
-      // la bussola va dove ha trovato posto, altrimenti torna dov'era.
-      // Alla mossa si consegna la cella scelta lungo il percorso libero, dove
-      // la bussola resta (non cade).
+      // la bussola va dove ha trovato posto (cella scelta lungo il percorso
+      // libero, poi giu' nel vuoto fino all'appoggio), altrimenti torna
+      // dov'era.
       if (drag.land && drag.landCell) {
-        target = drag.landCell.col;
-        landRow = drag.landCell.row;
+        target = drag.land.col;
+        landRow = drag.land.row;
         snapCol = drag.land.col;
         snapRow = drag.land.row;
       } else {
@@ -6527,7 +6534,7 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       '<li>Il <b>LIVELLO</b> sale con il <b>punteggio</b> (prima soglia 1200, poi sempre pi\u00f9 in l\u00e0) e non si ferma: fino al <b>sesto livello</b> le righe arrivano pi\u00f9 strette e pi\u00f9 dure, oltre la difficolt\u00e0 resta ferma ma il livello continua a salire.</li>' +
       '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>, scelto tra quattro: <b>MARTELLO</b> (toglie un pezzo), <b>RAZZO</b> (toglie tutta la riga), <b>MANO</b> (sposta un blocco in un buco) e <b>PAUSA RIGHE</b> (tre turni senza salita).</li>' +
       '<li><b>BLOCCO JOLLY</b>: ogni tanto in una riga nuova arriva un blocco arcobaleno; si trascina <b>sopra gli altri</b> e riempie un buco qualsiasi della sua riga, in ogni modalit&agrave;. In <b>SCIVOLAMENTO</b> passa sopra e non trascina i pezzi appoggiati sopra di lui. Se per&ograve; &egrave; <b>ghiacciato</b> vale come gli altri blocchi: prima rompi il ghiaccio, poi torna a passare sopra.</li>' +
-      '<li><b>BLOCCO BUSSOLA</b>: l&rsquo;altra met&agrave; dei blocchi speciali &egrave; blu con <b>quattro frecce dorate</b> (su, gi&ugrave;, destra e sinistra). <b>Segue il percorso libero</b>: si trascina nelle <b>quattro direzioni</b>, <b>solo attraverso il vuoto</b>, e in una mossa pu&ograve; arrivare ovunque lungo un percorso libero, anche girando intorno agli altri blocchi. Non passa sopra gli altri blocchi. Resta dove lo lasci, anche a mezz&rsquo;aria: non cade come gli altri blocchi. Se non pu&ograve; arrivare l&igrave; torna al suo posto. In <b>SCIVOLAMENTO</b> non trascina i pezzi sopra di lui. Da <b>ghiacciato</b> vale come un blocco normale.</li>' +
+      '<li><b>BLOCCO BUSSOLA</b>: l&rsquo;altra met&agrave; dei blocchi speciali &egrave; blu con <b>quattro frecce dorate</b> (su, gi&ugrave;, destra e sinistra). <b>Segue il percorso libero</b>: si trascina nelle <b>quattro direzioni</b>, <b>solo attraverso il vuoto</b>, e in una mossa pu&ograve; arrivare ovunque lungo un percorso libero, anche girando intorno agli altri blocchi. Non passa sopra gli altri blocchi. Dove lo lasci poi <b>cade nel vuoto</b> come gli altri blocchi, fino al primo appoggio: non resta mai sospeso. Se non pu&ograve; arrivare l&igrave; torna al suo posto. In <b>SCIVOLAMENTO</b> non trascina i pezzi sopra di lui. Da <b>ghiacciato</b> vale come un blocco normale.</li>' +
       '<li><b>SCIVOLAMENTO</b> (la modalit&agrave; omonima): quando sposti un pezzo, i <b>pezzi interi appoggiati</b> sopra di lui si spostano con lui, a cascata, riga dopo riga. Ogni riga si ferma al primo ostacolo della sua riga: se un pezzo sopra pu&ograve; fare solo una casella, si ferma l&igrave; mentre il pezzo scelto continua.</li>' +
       '<li><b>SERIE E MEDAGLIE</b>: giocare ogni giorno fa crescere la serie e regala bonus; le medaglie restano per sempre, anche azzerando i record.</li>' +
       '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio; la <b>SFIDA DEL GIORNO</b> segue le regole di ATTACCO ma ha un tentativo al giorno. I record sono separati.</li>' +
