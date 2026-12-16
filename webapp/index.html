@@ -1,4 +1,4 @@
-<!-- Pixel Rows 1.65 - versione HTML autonoma (CSS e JS dentro il file).
+<!-- Pixel Rows 1.66 - versione HTML autonoma (CSS e JS dentro il file).
      Stesso gioco dell'APK: apri questo file in Safari su iPhone/iPad
      oppure condividilo per mail/AirDrop. Nessuna connessione richiesta. -->
 <!DOCTYPE html>
@@ -7,7 +7,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#f7f3ea" />
-<meta name="app-version" content="1.65" />
+<meta name="app-version" content="1.66" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <title>Pixel Rows</title>
@@ -4187,6 +4187,17 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
       if (S.gen !== g) return empty;
     }
 
+    // 3c) riga fatta solo di ghiaccio: si e' incrinata tutta e resta piena,
+    //     ma i suoi blocchi ora sono normali. Deve scoppiare subito, PRIMA di
+    //     guardare il soffitto: la pila scende di una riga e la partita va
+    //     avanti. Prima questo scoppio arrivava dopo la salita della riga
+    //     nuova, e se la pila toccava il soffitto la partita finiva prima.
+    var extra = { rows: 0, runMax: 0, passes: 0 };
+    if (stillFull.length) {
+      extra = await resolveRows(0, skip);
+      if (S.gen !== g) return empty;
+    }
+
     // 4) quello che stava sopra scende, pezzo per pezzo
     if (planSettle().length) {
       await sleep(80);
@@ -4197,9 +4208,9 @@ body { -webkit-text-size-adjust: 100%; -webkit-touch-callout: none; }
 
     var sub = await resolveRows(chain + 1, (skip || []).concat(stillFull));
     var out = {
-      rows: clean + sub.rows,
-      runMax: Math.max(clean, sub.runMax),
-      passes: 1 + sub.passes
+      rows: clean + extra.rows + sub.rows,
+      runMax: Math.max(clean, extra.runMax, sub.runMax),
+      passes: 1 + extra.passes + sub.passes
     };
 
     if (chain === 0) {

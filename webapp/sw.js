@@ -1,5 +1,5 @@
-/* Pixel Rows 1.65 - il gioco resta in cache: si apre anche senza rete. */
-const CACHE = 'pixel-rows-1.65';
+/* Pixel Rows 1.66 - il gioco resta in cache: si apre anche senza rete. */
+const CACHE = 'pixel-rows-1.66';
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 
 self.addEventListener('install', (e) => {

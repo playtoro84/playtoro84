@@ -1989,6 +1989,17 @@
       if (S.gen !== g) return empty;
     }
 
+    // 3c) riga fatta solo di ghiaccio: si e' incrinata tutta e resta piena,
+    //     ma i suoi blocchi ora sono normali. Deve scoppiare subito, PRIMA di
+    //     guardare il soffitto: la pila scende di una riga e la partita va
+    //     avanti. Prima questo scoppio arrivava dopo la salita della riga
+    //     nuova, e se la pila toccava il soffitto la partita finiva prima.
+    var extra = { rows: 0, runMax: 0, passes: 0 };
+    if (stillFull.length) {
+      extra = await resolveRows(0, skip);
+      if (S.gen !== g) return empty;
+    }
+
     // 4) quello che stava sopra scende, pezzo per pezzo
     if (planSettle().length) {
       await sleep(80);
@@ -1999,9 +2010,9 @@
 
     var sub = await resolveRows(chain + 1, (skip || []).concat(stillFull));
     var out = {
-      rows: clean + sub.rows,
-      runMax: Math.max(clean, sub.runMax),
-      passes: 1 + sub.passes
+      rows: clean + extra.rows + sub.rows,
+      runMax: Math.max(clean, extra.runMax, sub.runMax),
+      passes: 1 + extra.passes + sub.passes
     };
 
     if (chain === 0) {
