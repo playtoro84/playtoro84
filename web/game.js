@@ -283,6 +283,8 @@
   var holdEl = $('holdTag');
   var overlay = $('overlay');
   var sheet = $('sheet');
+  var hintEl = $('hint');
+  if (hintEl) hintEl.dataset.base = hintEl.textContent;
   var pauseBtn = $('btnPause');
   var toastEl = $('toast');
   var appEl = $('app');
@@ -3839,10 +3841,13 @@
       target: bar.col,
       moved: false,
       marks: [],
-      // bussola: il dito indica la cella da raggiungere lungo il percorso libero
+      // bussola: la copia cammina di cella in cella lungo il percorso libero
       roam: isRoam,
       land: null,
       landCell: null,
+      roamGoal: -1,
+      roamShown: idx(bar.row, bar.col),
+      roamTimer: 0,
       markKey: ''
     };
 
@@ -3850,35 +3855,101 @@
     window.addEventListener('pointerup', onDragUp);
     window.addEventListener('pointercancel', onDragUp);
     if (isRoam) {
-      // la copia scivola di cella in cella lungo il percorso libero
-      el.style.transition = 'transform 70ms linear';
+      el.style.transition = 'transform ' + ROAM_STEP_MS + 'ms linear';
       drag.markKey = 'home';
     } else paintDragMarks();
   }
 
-  // trascinamento della bussola: segue il percorso libero. La copia scorre
-  // di cella in cella allineata alla griglia e va verso la cella indicata dal
-  // dito passando solo nel vuoto, nelle quattro direzioni (su, giu', destra,
-  // sinistra), anche girando intorno agli altri blocchi. Se la cella del dito
-  // e' occupata o non si raggiunge, si ferma sulla cella raggiungibile piu'
-  // vicina. Non passa mai sopra i blocchi.
+  // trascinamento della bussola: segue il percorso libero. La copia cammina
+  // di cella in cella nel vuoto, nelle quattro direzioni (su, giu', destra,
+  // sinistra), anche girando intorno agli altri blocchi, e va verso la cella
+  // indicata dal dito. Se li' sotto c'e' posto scende subito nel vuoto fino
+  // all'appoggio: quello che vedi e' dove finira'. Se invece ricadrebbe al suo
+  // posto (nessun appoggio sotto) la copia si spegne e la mossa non vale.
+  // Non passa mai sopra i blocchi.
+  var ROAM_STEP_MS = 55;
+
+  function hintText(msg) {
+    if (!hintEl) return;
+    hintEl.textContent = (msg === undefined || msg === null) ? (hintEl.dataset.base || '') : msg;
+  }
+
+  // coordinate della copia per una cella della griglia
+  function roamPlace(cell) {
+    var r = Math.floor(cell / COLS);
+    var c = cell % COLS;
+    drag.el.style.transform =
+      'translate3d(' + ((c - drag.baseCol) * drag.step) + 'px,' +
+      ((r - drag.bar.row) * drag.stepY) + 'px,0)';
+  }
+
+  // prima cella del percorso libero da "from" a "to" (BFS sul vuoto; la cella
+  // di partenza della bussola conta libera perche' il blocco l'ha lasciata)
+  function roamNextStep(from, to, start) {
+    if (from === to) return to;
+    var prev = {};
+    prev[from] = -1;
+    var queue = [from];
+    var dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    var hit = false;
+    for (var head = 0; head < queue.length && !hit; head++) {
+      var cur = queue[head];
+      var cr = Math.floor(cur / COLS), cc = cur % COLS;
+      for (var d = 0; d < 4; d++) {
+        var nr = cr + dirs[d][0], nc = cc + dirs[d][1];
+        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
+        var ni = idx(nr, nc);
+        if (prev[ni] !== undefined) continue;
+        if (S.cellColor[ni] && ni !== to && ni !== start) continue;
+        prev[ni] = cur;
+        if (ni === to) { hit = true; break; }
+        queue.push(ni);
+      }
+    }
+    if (prev[to] === undefined) return from;
+    var step = to;
+    while (prev[step] !== from) step = prev[step];
+    return step;
+  }
+
+  // un passo della copia verso la cella da mostrare: la cella scelta dal dito
+  // oppure, se li' c'e' appoggio, la casella piu' in basso dove atterra
+  function roamTick() {
+    if (drag) drag.roamTimer = 0;
+    if (!drag || !drag.roam) return;
+    var bar = drag.bar;
+    var start = idx(bar.row, bar.col);
+    var goal = drag.roamGoal;
+    var land = drag.land;
+    var dest = land ? idx(land.row, land.col) : (goal >= 0 ? goal : start);
+    var shown = drag.roamShown;
+    drag.el.classList.toggle('bad', goal >= 0 && !land && shown === goal);
+    if (shown === dest) return;
+    var next = roamNextStep(shown, dest, start);
+    if (next === shown) return;
+    drag.roamShown = next;
+    roamPlace(next);
+    drag.el.classList.toggle('bad', goal >= 0 && !land && next === goal);
+    drag.roamTimer = setTimeout(roamTick, ROAM_STEP_MS);
+  }
+
   function roamDrag(dx, dy) {
     if (Math.abs(dx) > 6 || Math.abs(dy) > 6) drag.moved = true;
     var bar = drag.bar;
-    var offX = 0;
-    var offY = 0;
+    var start = idx(bar.row, bar.col);
+    var goal = -1;
     var land = null;
-    var landCell = null;
     // cella della griglia sotto il dito, dentro i bordi
     var tr = bar.row + Math.round(dy / drag.stepY);
     var tc = bar.col + Math.round(dx / drag.step);
     if (tr < 0) tr = 0; else if (tr >= ROWS) tr = ROWS - 1;
     if (tc < 0) tc = 0; else if (tc >= COLS) tc = COLS - 1;
-    var goal = idx(tr, tc);
-    if (drag.moved && goal !== idx(bar.row, bar.col)) {
+    if (drag.moved && idx(tr, tc) !== start) {
+      goal = idx(tr, tc);
       var search = roamSearch(bar);
-      // cella del dito non raggiungibile: cerca la cella libera raggiungibile
-      // piu' vicina (a parita' di distanza, la piu' vicina lungo il percorso)
+      // cella del dito non raggiungibile: si ferma sulla cella libera
+      // raggiungibile piu' vicina (a parita' di distanza, la piu' vicina
+      // lungo il percorso)
       if (search.dist[goal] === undefined) {
         var best = -1;
         var bestD = 1e9;
@@ -3897,22 +3968,17 @@
         }
         goal = best;
       }
-      if (goal >= 0 && goal !== search.start) {
-        landCell = { row: Math.floor(goal / COLS), col: goal % COLS };
-        land = roamDrop(bar, landCell.row, landCell.col);
-        if (!land) landCell = null;
-      }
-    }
-    if (landCell) {
-      offX = (landCell.col - bar.col) * drag.step;
-      offY = (landCell.row - bar.row) * drag.stepY;
+      if (goal >= 0) land = roamDrop(bar, Math.floor(goal / COLS), goal % COLS);
     }
 
-    drag.el.style.transform = 'translate3d(' + offX + 'px,' + offY + 'px,0)';
+    drag.roamGoal = goal;
     drag.land = land;
-    drag.landCell = landCell;
-    drag.el.classList.remove('bad');
-    var key = land ? land.row + ':' + land.col : 'home';
+    drag.landCell = goal >= 0 ? { row: Math.floor(goal / COLS), col: goal % COLS } : null;
+
+    // segno della destinazione vera (dove atterra) e avviso se li' non puo'
+    // restare: senza appoggio la bussola ricadrebbe al suo posto
+    var bad = goal >= 0 && !land;
+    var key = land ? land.row + ':' + land.col : (bad ? 'no:' + goal : 'home');
     if (key !== drag.markKey) {
       drag.markKey = key;
       clearDragMarks();
@@ -3922,6 +3988,10 @@
         drag.marks.push(mi);
       }
     }
+    if (!bad) drag.el.classList.remove('bad');
+    else if (drag.roamShown === goal) drag.el.classList.add('bad');
+    hintText(bad ? 'Bussola: qui non ha appoggio, ricadrebbe al suo posto' : null);
+    if (!drag.roamTimer) roamTick();
   }
 
   function onDragMove(e) {
@@ -3951,6 +4021,8 @@
   }
 
   function finishDragVisual() {
+    if (drag && drag.roamTimer) { clearTimeout(drag.roamTimer); drag.roamTimer = 0; }
+    if (drag && drag.roam) hintText(null);
     if (drag && drag.el && drag.el.parentNode) drag.el.parentNode.removeChild(drag.el);
     for (var i = 0; i < cells.length; i++) cells[i].classList.remove('lifted');
     clearFollow();
@@ -3969,6 +4041,12 @@
     var moved = drag.moved;
 
     clearDragMarks();
+
+    // bussola: ferma il cammino della copia e rimette il testo di prima
+    if (drag.roam) {
+      if (drag.roamTimer) { clearTimeout(drag.roamTimer); drag.roamTimer = 0; }
+      hintText(null);
+    }
 
     // tocco secco su un blocco scintilla: nessuna mossa, nessun turno, solo
     // il contatore per il doppio tocco. Cosi' la tavola resta subito pronta
@@ -4105,8 +4183,9 @@
     return out + '</div>';
   }
 
-  // menu principale: logo a blocchi, record e livello e, se c'e' una partita
-  // lasciata a meta', CONTINUA in evidenza
+  // menu principale: logo, record e livello, scelta della modalita', un solo
+  // tasto grande per giocare e, sotto, gli strumenti in quattro caselle
+  // uguali. La sfida del giorno resta a parte, con obiettivo e premio.
   function showMenu() {
     clearHandPick();
     var live = S.hasGame && !S.over;
@@ -4115,19 +4194,31 @@
         '<h2 class="logo">PIXEL<span>ROWS</span></h2>' +
         '<div class="tag">RIGHE CHE SALGONO</div>' +
       '</div>' +
-      '<div class="stats">' +
+      '<div class="stats two">' +
         stat('RECORD', S[recKey()]) +
         stat('LIVELLO', live ? S.level : 1) +
-        stat('TURNI', live ? S.turn : 0) +
       '</div>';
 
-    // modalita' come riga leggera: e' un'opzione, non la seconda CTA del menu
-    var modeRow =
-      '<button class="mode-row" data-act="mode" type="button">' +
-        '<span class="mode-k">MODALIT&Agrave;</span>' +
-        '<span class="mode-v">' + MODES[S.mode].label + '</span>' +
-        '<span class="mode-x">CAMBIA</span>' +
-      '</button>';
+    // le tre modalita' sempre in vista: quella attiva e' accesa. Toccarne
+    // un'altra cambia modalita' (se c'e' una partita in corso si chiede prima)
+    var tabs = '';
+    var TAB_LIST = [['classic', 'CLASSICA'], ['attack', 'ATTACCO'], ['slide', 'SCIVOLAMENTO']];
+    for (var ti = 0; ti < TAB_LIST.length; ti++) {
+      var tk = TAB_LIST[ti][0];
+      tabs += '<button class="mode-tab' + (S.mode === tk ? ' on' : '') +
+        '" data-act="pick' + tk + '" type="button">' + TAB_LIST[ti][1] + '</button>';
+    }
+
+    var cta = live
+      ? '<button class="btn primary big" data-act="resume">' +
+          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
+          '<span class="btn-txt">CONTINUA<small>' + MODES[S.mode].label + ' &middot; ' + S.score + ' punti</small></span>' +
+        '</button>' +
+        '<button class="btn ghost slim" data-act="new">NUOVA PARTITA</button>'
+      : '<button class="btn primary big" data-act="new">' +
+          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
+          '<span class="btn-txt">GIOCA<small>nuova partita</small></span>' +
+        '</button>';
 
     // sfida del giorno: riga a se', con obiettivo, premio e stato di oggi
     var d = dailyCfg();
@@ -4140,58 +4231,38 @@
         '<span class="daily-st">' + dState + '</span>' +
       '</button>';
 
-    // missioni del giorno: riga compatta come la sfida, apre l'elenco
+    // strumenti: quattro caselle uguali, ognuna con il suo dato
     missionsToday();
     var mDone = 0;
     for (var mi = 0; mi < 3; mi++) if (S.missions.done[mi]) mDone++;
-    var missionRow =
-      '<button class="daily-row" data-act="missions" type="button">' +
-        '<svg class="pi daily-ico" aria-hidden="true"><use href="#i-trophy"/></svg>' +
-        '<span class="daily-txt"><b>MISSIONI DEL GIORNO</b>' +
-          '<small>' + mDone + ' di 3 fatte &middot; ogni missione = +1 bonus</small></span>' +
-        '<span class="daily-st">' + mDone + '/3</span>' +
-      '</button>';
-
-    // serie di giorni: sette caselle, una per giorno, accese quelle di fila
     var sDays = S.streak.days | 0;
-    var sDots = '';
-    for (var sd = 0; sd < 7; sd++) {
-      sDots += '<i class="' + (sd < Math.min(7, sDays) ? 'on' : '') + '"></i>';
-    }
-    var streakRow =
-      '<button class="daily-row streak-row" data-act="streak" type="button">' +
-        '<svg class="pi daily-ico" aria-hidden="true"><use href="#i-cal"/></svg>' +
-        '<span class="daily-txt"><b>SERIE: ' + sDays + (sDays === 1 ? ' GIORNO' : ' GIORNI') + '</b>' +
-          '<small>gioca ogni giorno: da 3 in fila +2 bonus, da 7 +3</small></span>' +
-        '<span class="streak-dots">' + sDots + '</span>' +
-      '</button>';
-
-    var body = live
-      ? '<button class="btn primary big" data-act="resume">' +
-          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
-          '<span class="btn-txt">CONTINUA<small>' + MODES[S.mode].label + ' &middot; ' + S.score + ' punti</small></span>' +
+    var tools =
+      '<div class="menu-tools">' +
+        '<button class="tool" data-act="missions" type="button">' +
+          '<svg class="pi tool-ico" aria-hidden="true"><use href="#i-trophy"/></svg>' +
+          '<span class="tool-txt"><b>MISSIONI</b><small>' + mDone + ' di 3 fatte</small></span>' +
         '</button>' +
-        '<div class="menu-row">' +
-          '<button class="btn half" data-act="new">NUOVA<br>PARTITA</button>' +
-          (S.mode === 'daily' ? '' :
-            '<button class="btn half" data-act="mode">MODALIT&Agrave;<small>' + MODES[S.mode].label + '</small></button>') +
-        '</div>' +
-        missionRow + streakRow
-      : '<button class="btn primary big" data-act="new">' +
-          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-play"/></svg>' +
-          '<span class="btn-txt">GIOCA<small>nuova partita</small></span>' +
+        '<button class="tool" data-act="streak" type="button">' +
+          '<svg class="pi tool-ico" aria-hidden="true"><use href="#i-cal"/></svg>' +
+          '<span class="tool-txt"><b>SERIE</b><small>' + sDays + (sDays === 1 ? ' giorno' : ' giorni') + ' di fila</small></span>' +
         '</button>' +
-        modeRow + dailyRow + missionRow + streakRow;
+        '<button class="tool" data-act="stats" type="button">' +
+          '<svg class="pi tool-ico" aria-hidden="true"><use href="#i-medal"/></svg>' +
+          '<span class="tool-txt"><b>STATISTICHE</b><small>' + (S.tot.games | 0) + ' partite</small></span>' +
+        '</button>' +
+        '<button class="tool" data-act="settings" type="button">' +
+          '<svg class="pi tool-ico" aria-hidden="true"><use href="#i-gear"/></svg>' +
+          '<span class="tool-txt"><b>IMPOSTAZIONI</b><small>suoni, musica</small></span>' +
+        '</button>' +
+      '</div>';
 
     showSheet(head +
-      '<div class="menu-actions">' + body +
-      '<div class="menu-row">' +
-        '<button class="btn half ghost" data-act="settings">' +
-          '<svg class="pi btn-ico" aria-hidden="true"><use href="#i-gear"/></svg>IMPOSTAZIONI<small>volumi e opzioni</small>' +
-        '</button>' +
-        '<button class="btn half ghost" data-act="stats">STATISTICHE<small>numeri e storico</small></button>' +
-      '</div>' +
-      '<button class="btn ghost" data-act="help">COME SI GIOCA<small>regole e blocchi</small></button>' +
+      '<div class="menu-actions">' +
+        '<div class="mode-tabs">' + tabs + '</div>' +
+        cta +
+        dailyRow +
+        tools +
+        '<button class="btn ghost slim" data-act="help">COME SI GIOCA<small>regole e blocchi</small></button>' +
       '</div>' +
       '<div class="foot">v' + APP_VER + ' &middot; blocchi scintilla</div>', 'menu');
   }
@@ -4449,7 +4520,7 @@
       '<li>Il <b>LIVELLO</b> sale con il <b>punteggio</b> (prima soglia 1200, poi sempre pi\u00f9 in l\u00e0) e non si ferma: fino al <b>sesto livello</b> le righe arrivano pi\u00f9 strette e pi\u00f9 dure, oltre la difficolt\u00e0 resta ferma ma il livello continua a salire.</li>' +
       '<li>Ogni <b>cambio di livello</b> ti regala un <b>bonus</b>, scelto tra quattro: <b>MARTELLO</b> (toglie un pezzo), <b>RAZZO</b> (toglie tutta la riga), <b>MANO</b> (sposta un blocco in un buco) e <b>PAUSA RIGHE</b> (tre turni senza salita).</li>' +
       '<li><b>BLOCCO JOLLY</b>: ogni tanto in una riga nuova arriva un blocco arcobaleno; si trascina <b>sopra gli altri</b> e riempie un buco qualsiasi della sua riga, in ogni modalit&agrave;. In <b>SCIVOLAMENTO</b> passa sopra e non trascina i pezzi appoggiati sopra di lui. Se per&ograve; &egrave; <b>ghiacciato</b> vale come gli altri blocchi: prima rompi il ghiaccio, poi torna a passare sopra.</li>' +
-      '<li><b>BLOCCO BUSSOLA</b>: l&rsquo;altra met&agrave; dei blocchi speciali &egrave; blu con <b>quattro frecce dorate</b> (su, gi&ugrave;, destra e sinistra). <b>Segue il percorso libero</b>: si trascina nelle <b>quattro direzioni</b>, <b>solo attraverso il vuoto</b>, e in una mossa pu&ograve; arrivare ovunque lungo un percorso libero, anche girando intorno agli altri blocchi. Non passa sopra gli altri blocchi. Dove lo lasci poi <b>cade nel vuoto</b> come gli altri blocchi, fino al primo appoggio: non resta mai sospeso. Se non pu&ograve; arrivare l&igrave; torna al suo posto. In <b>SCIVOLAMENTO</b> non trascina i pezzi sopra di lui. Da <b>ghiacciato</b> vale come un blocco normale.</li>' +
+      '<li><b>BLOCCO BUSSOLA</b>: l&rsquo;altra met&agrave; dei blocchi speciali &egrave; blu con <b>quattro frecce dorate</b> (su, gi&ugrave;, destra e sinistra). <b>Segue il percorso libero</b>: si trascina nelle <b>quattro direzioni</b>, <b>solo attraverso il vuoto</b>, e in una mossa pu&ograve; arrivare ovunque lungo un percorso libero, anche girando intorno agli altri blocchi. Non passa sopra gli altri blocchi. Dove lo lasci poi <b>cade nel vuoto</b> come gli altri blocchi, fino al primo appoggio: non resta mai sospeso. Per questo non pu&ograve; fermarsi dove sotto non c&rsquo;&egrave; appoggio, se ricadrebbe al suo posto: la copia si spegne e la mossa non vale. In <b>SCIVOLAMENTO</b> non trascina i pezzi sopra di lui. Da <b>ghiacciato</b> vale come un blocco normale.</li>' +
       '<li><b>SCIVOLAMENTO</b> (la modalit&agrave; omonima): quando sposti un pezzo, i <b>pezzi interi appoggiati</b> sopra di lui si spostano con lui, a cascata, riga dopo riga. Ogni riga si ferma al primo ostacolo della sua riga: se un pezzo sopra pu&ograve; fare solo una casella, si ferma l&igrave; mentre il pezzo scelto continua.</li>' +
       '<li><b>SERIE E MEDAGLIE</b>: giocare ogni giorno fa crescere la serie e regala bonus; le medaglie restano per sempre, anche azzerando i record.</li>' +
       '<li><b>MODALITA</b>: <b>CLASSICA</b> va avanti finch\u00e9 la pila non tocca il soffitto; <b>ATTACCO 2:00</b> ha due minuti di orologio, poi si chiude e conta il punteggio; la <b>SFIDA DEL GIORNO</b> segue le regole di ATTACCO ma ha un tentativo al giorno. I record sono separati.</li>' +
